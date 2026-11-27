@@ -779,3 +779,253 @@ generateHosts=false
         }
     }
 }
+
+Describe "Get-WslConf" {
+    # Contract: the result equals what the parser of Set-WslConf produces for the same content
+    # (lib/wsl/wsl-conf.ps1): section names lower-cased, keys as written, keys and values trimmed,
+    # comments and blank lines dropped, keys before the first section dropped.
+
+    Context "When the distribution does not exist" {
+        It "Should throw, so the caller does not configure a missing distribution" {
+            # Arrange
+            Mock Assert-WslDistroExists { throw "Distribution '$DistroName' does not exist. Installed distributions: Ubuntu" }
+
+            # Act
+            $act = { Get-WslConf -DistroName "NonExistent" }
+
+            # Assert
+            $act | Should -Throw "*does not exist*"
+        }
+
+        It "Should check the distribution it was asked for" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "" }
+
+            # Act
+            Get-WslConf -DistroName "Debian" | Out-Null
+
+            # Assert
+            Should -Invoke Assert-WslDistroExists -Times 1 -Exactly -ParameterFilter { $DistroName -eq "Debian" }
+        }
+    }
+
+    Context "When a fresh distribution has no wsl.conf" {
+        It "Should return an empty hashtable when <Case>" -ForEach @(
+            @{ Case = "the file is missing"; Output = { throw "cat: /etc/wsl.conf: No such file or directory" } }
+            @{ Case = "the file is empty"; Output = { "" } }
+            @{ Case = "the file holds only whitespace"; Output = { "  `n`n   " } }
+            @{ Case = "the command returns nothing"; Output = { $null } }
+        ) {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand $Output
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $null -ne $result | Should -BeTrue -Because "an empty hashtable is not `$null"
+            $result | Should -BeOfType [hashtable]
+            $result.Count | Should -Be 0
+        }
+    }
+
+    Context "When the dev-stack setup reads the boot command" {
+        It "Should read /etc/wsl.conf of the given distribution" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "" }
+
+            # Act
+            Get-WslConf -DistroName "Debian" | Out-Null
+
+            # Assert
+            Should -Invoke Invoke-WslDistroCommand -Times 1 -Exactly -ParameterFilter {
+                $DistroName -eq "Debian" -and $Command -eq "cat /etc/wsl.conf"
+            }
+        }
+
+        It "Should return each section as a hashtable of its keys" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand {
+                "[boot]`nsystemd=true`ncommand=mount --make-rshared /`n`n[user]`ndefault=dev`n"
+            }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.Count | Should -Be 2
+            $result['boot'] | Should -BeOfType [hashtable]
+            $result['boot'].Count | Should -Be 2
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result['boot']['command'] | Should -Be 'mount --make-rshared /'
+            $result['user'].Count | Should -Be 1
+            $result['user']['default'] | Should -Be 'dev'
+        }
+
+        It "Should keep a boot command that contains an equals sign" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "[boot]`ncommand=echo a=b" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result['boot']['command'] | Should -Be 'echo a=b'
+        }
+
+        It "Should keep an empty boot command as an empty string" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "[boot]`ncommand=`nsystemd=true" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result['boot'].ContainsKey('command') | Should -BeTrue
+            $result['boot']['command'] | Should -Be ''
+            $result['boot']['systemd'] | Should -Be 'true'
+        }
+    }
+
+    Context "When a person edited wsl.conf by hand" {
+        It "Should trim whitespace around keys, equals signs and values" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand {
+                "  [boot]  `n  systemd   =   true   `n`tcommand`t=`tmount --make-rshared /  `n"
+            }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result['boot']['command'] | Should -Be 'mount --make-rshared /'
+            $result['boot'].ContainsKey('systemd   ') | Should -BeFalse
+        }
+
+        It "Should lower-case section names and keep the case of keys" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "[Network]`ngenerateHosts=false" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.ContainsKey('network') | Should -BeTrue
+            $result['network']['generateHosts'] | Should -Be 'false'
+        }
+
+        It "Should return a section without keys as an empty hashtable" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "[boot]`n[user]`ndefault=dev" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result['boot'] | Should -BeOfType [hashtable]
+            $result['boot'].Count | Should -Be 0
+            $result['user']['default'] | Should -Be 'dev'
+        }
+
+        It "Should merge a repeated section and let the later key win" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand {
+                "[boot]`nsystemd=false`n[user]`ndefault=dev`n[boot]`nsystemd=true`ncommand=true"
+            }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.Count | Should -Be 2
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result['boot']['command'] | Should -Be 'true'
+        }
+
+        It "Should drop comment lines and blank lines" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand {
+                "# file comment`n`n# about boot`n[boot]`n# about systemd`nsystemd=true`n`n  # indented comment`ncommand=true`n"
+            }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.Count | Should -Be 1
+            $result['boot'].Count | Should -Be 2
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result['boot']['command'] | Should -Be 'true'
+        }
+
+        It "Should not turn a commented-out key into a key" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "[boot]`n#systemd=false`nsystemd=true" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result['boot'].Count | Should -Be 1
+            $result['boot']['systemd'] | Should -Be 'true'
+        }
+
+        It "Should ignore a key that comes before the first section" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "orphan=1`n[boot]`nsystemd=true" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.Count | Should -Be 1
+            $result['boot'].Count | Should -Be 1
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result.ContainsKey('orphan') | Should -BeFalse
+        }
+
+        It "Should return an empty hashtable when the file has only a key without a section" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand { "orphan=1" }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result | Should -BeOfType [hashtable]
+            $result.Count | Should -Be 0
+        }
+
+        It "Should parse a file saved with Windows line endings" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-WslDistroCommand {
+                "[boot]`r`nsystemd=true`r`ncommand=mount --make-rshared /`r`n`r`n[user]`r`ndefault=dev`r`n"
+            }
+
+            # Act
+            $result = Get-WslConf -DistroName "Debian"
+
+            # Assert
+            $result.Count | Should -Be 2
+            $result['boot']['systemd'] | Should -Be 'true'
+            $result['boot']['command'] | Should -Be 'mount --make-rshared /'
+            $result['user']['default'] | Should -Be 'dev'
+        }
+    }
+}
