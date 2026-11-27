@@ -296,6 +296,42 @@ Describe "Invoke-WslDistroScript" {
         }
     }
 
+    Context "Script output" {
+        BeforeEach {
+            Mock Test-Path { $true }
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-CommandLine {
+                $global:LASTEXITCODE = 0
+                "line from the script"
+            }
+            Mock Out-Host { }
+        }
+
+        It "Should send the script output to the host and return only the exit code with -ShowOutput" {
+            # Arrange: the script prints one line and exits 0 (BeforeEach)
+
+            # Act
+            $result = Invoke-WslDistroScript -ScriptPath "C:\test.sh" -DistroName "Debian" -ShowOutput
+
+            # Assert
+            $result | Should -Be 0
+            @($result).Count | Should -Be 1
+            Should -Invoke Out-Host -Times 1 -Exactly -ParameterFilter { $InputObject -eq "line from the script" }
+        }
+
+        It "Should discard the script output and return only the exit code without -ShowOutput" {
+            # Arrange: the script prints one line and exits 0 (BeforeEach)
+
+            # Act
+            $result = Invoke-WslDistroScript -ScriptPath "C:\test.sh" -DistroName "Debian"
+
+            # Assert
+            $result | Should -Be 0
+            @($result).Count | Should -Be 1
+            Should -Invoke Out-Host -Times 0 -Exactly
+        }
+    }
+
     Context "Exit Code Handling" {
         It "Should return exit code 0 from successful script" {
             Mock Test-Path { $true }

@@ -128,6 +128,10 @@ function Invoke-WslDistroScript {
     .PARAMETER PrintCommand
         If true, prints the command before execution. Default: true
 
+    .PARAMETER ShowOutput
+        Sends the script's output to the host, for a long-running script whose progress the
+        user should see. Without it, the output is discarded.
+
     .OUTPUTS
         System.Int32
         Returns the exit code from the script execution.
@@ -162,7 +166,10 @@ function Invoke-WslDistroScript {
         [bool]$StopAtError = $true,
 
         [Parameter(Mandatory = $false)]
-        [bool]$PrintCommand = $true
+        [bool]$PrintCommand = $true,
+
+        [Parameter(Mandatory = $false)]
+        [switch]$ShowOutput
     )
 
     # Validate script exists
@@ -199,8 +206,13 @@ function Invoke-WslDistroScript {
     # variables (e.g. proxy settings configured in .profile).
     $commandLine = "wsl.exe --distribution $DistroName --exec bash -l `"$wslPath`"$argString"
 
-    # Execute and suppress output (we only care about exit code)
-    Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Null
+    # Execute; the output goes to the host or is discarded, so only the exit code is returned
+    if ($ShowOutput) {
+        Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Host
+    }
+    else {
+        Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Null
+    }
 
     # Return exit code
     return $LASTEXITCODE
