@@ -19,7 +19,7 @@ After installation, press **Alt+Space** and start typing to launch apps! The lau
 Shortcuts turns your Windows PC into a productivity powerhouse by providing:
 
 - **PowerToys Command Palette**: Press **Alt+Space** to instantly search and open anything
-- **Smart Shortcuts**: Tools, websites, and custom commands as files in the shortcuts folders (not in the Command Palette catalog yet)
+- **Smart Shortcuts**: Tools, websites, and custom commands as files in the shortcuts folders, found by name in Command Palette
 - **Package Management**: Easy installation of developer tools via Scoop
 - **Automation Scripts**: PowerShell utilities to streamline your workflow
 
@@ -56,13 +56,13 @@ irm https://raw.githubusercontent.com/xxthunder/shortcuts/refs/heads/develop/bin
 
 **3. Wait for installation to complete**
 
-- The script will install Scoop (package manager) and PowerToys (with Command Palette), set **Alt+Space** as its hotkey and start it
+- The script will install Scoop (package manager), PowerToys (with Command Palette) and the Shortcuts extension for Command Palette, set **Alt+Space** as its hotkey, point the extension at the shortcuts folders and start PowerToys
 - On a machine where PowerToys already ran, restart PowerToys once (tray icon, Exit, then start PowerToys) so Command Palette picks up the hotkey
 
 **4. Start using Shortcuts!**
 
 - Press **Alt+Space** to open Command Palette
-- Start typing to search for apps
+- Start typing to search for apps, links and tools
 
 ## Using Command Palette
 
@@ -84,9 +84,11 @@ Open Command Palette (**Alt+Space**) and try typing:
 | `powershell` | Opens PowerShell |
 | `notepad` | Opens Notepad |
 
-### Shortcuts folders are not in the catalog yet
+### The shortcuts folders in the search
 
-Command Palette does not catalog the shortcuts folders yet: the `.url` files in `links/` and the `.bat` wrappers of the tools do not show up when you search. They will, once the folder extension for Command Palette (CPF-002) arrives. Until then, open them from File Explorer or a terminal.
+The installer adds the extension [Shortcuts for Command Palette](https://github.com/xxthunder/CmdPal.Extension.Shortcuts) and sets its folders to `%USERPROFILE%\shortcuts\**` and `%USERPROFILE%\shortcuts_private\**`. The scripts and links of both folders, such as the `.url` files in `links/` and the `.bat` wrappers of the tools, appear in Command Palette's main search. Put your own links into `shortcuts_private`; the installer creates it.
+
+The extension is the Store-signed package of its GitHub release, installed through Scoop: it needs no administrator rights, no Developer Mode and no Microsoft Store. Change its folders in Command Palette's settings, under Extensions, Shortcuts.
 
 ### Coming from Keypirinha?
 
@@ -105,7 +107,7 @@ scoop uninstall keypirinha
 
 ### Available Shortcuts
 
-Your shortcuts are stored as `.url` files in the `links/` directory. Command Palette does not catalog this folder yet (see [above](#shortcuts-folders-are-not-in-the-catalog-yet)).
+Your shortcuts are stored as `.url` files in the `links/` directory. Command Palette lists them by name (see [above](#the-shortcuts-folders-in-the-search)).
 
 **Common categories:**
 
@@ -125,7 +127,7 @@ Your shortcuts are stored as `.url` files in the `links/` directory. Command Pal
    URL=https://example.com
    ```
 
-4. Double-click the file to use it; Command Palette will list it once the folder extension arrives
+4. Type its name in Command Palette (**Alt+Space**); a new file shows up without a refresh
 
 ### Installing Optional Tools
 
@@ -204,6 +206,12 @@ scoop uninstall powertoys
 scoop install powertoys
 ```
 
+### Links and tools don't appear in Command Palette
+
+1. Check that the extension is installed: `scoop list cmdpal-shortcuts`
+2. Restart PowerToys (tray icon, Exit, then start PowerToys) so Command Palette loads the extension and its folders
+3. Check its folders in Command Palette's settings, under Extensions, Shortcuts; running the installation command again sets them to `shortcuts` and `shortcuts_private`
+
 ### Scoop commands not recognized
 
 **Solution:**
@@ -230,17 +238,19 @@ scoop install powertoys
 
 ### Quick Uninstall (Just the Launcher)
 
-If you just want to remove the launcher:
+If you just want to remove the launcher and its Shortcuts extension:
 
 ```powershell
+scoop uninstall cmdpal-shortcuts
 scoop uninstall powertoys
 ```
 
 ### Complete Uninstall
 
-**Step 1: Uninstall the launcher**
+**Step 1: Uninstall the launcher and its Shortcuts extension**
 
 ```powershell
+scoop uninstall cmdpal-shortcuts
 scoop uninstall powertoys
 ```
 

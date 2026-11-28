@@ -6,8 +6,8 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         developer = person "Developer" "Works on a Windows machine and starts tools and links from the keyboard."
 
         shortcuts = softwareSystem "Shortcuts" "Installs a keyboard-driven toolset on Windows and manages WSL distributions for development." {
-            installer = container "Installer and updater" "Bootstraps Scoop and git, clones the repository, installs the mandatory and optional tools and PwshSpectreConsole, installs PowerToys, sets the Command Palette hotkey to Alt+Space and starts it, creates the hotkeys startup shortcut. bin/install.ps1, bin/update.bat." "Windows PowerShell 5.1"
-            launcherCatalog = container "Launcher catalog" "Internet shortcuts to web apps and tools. Command Palette does not catalog them until the folder extension CmdPal.Extension.Folders arrives. links/*.url." "Internet shortcut files" "Data store"
+            installer = container "Installer and updater" "Bootstraps Scoop and git, clones the repository, installs the mandatory and optional tools and PwshSpectreConsole, installs PowerToys and the Shortcuts extension, sets the Command Palette hotkey to Alt+Space and the extension's folders, starts PowerToys, creates the hotkeys startup shortcut. bin/install.ps1, bin/update.bat." "Windows PowerShell 5.1"
+            launcherCatalog = container "Launcher catalog" "Internet shortcuts to web apps and tools, listed in Command Palette by the Shortcuts extension. links/*.url." "Internet shortcut files" "Data store"
             helperCommands = container "Helper commands" "Small commands launched by name: rdp.cmd opens a Remote Desktop session, getUserInfo.ps1 shows a domain user's details. bin/." "cmd, PowerShell"
             hotkeys = container "Hotkeys" "Global hotkeys, started at login through a startup shortcut. tools/AutoHotKey." "AutoHotkey script"
             scoopHelper = container "Scoop update helper" "Lists the Scoop apps with updates and updates the selected ones; runs in a classic console so pwsh and Windows Terminal can be updated. tools/scoop, lib/scoop/scoop.ps1." "Windows PowerShell 5.1"
@@ -52,6 +52,7 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         }
 
         commandPalette = softwareSystem "PowerToys Command Palette" "Keyboard launcher on Alt+Space; installed with PowerToys, hotkey set by the installer." "External"
+        shortcutsExtension = softwareSystem "Shortcuts for Command Palette" "Command Palette extension that lists the files of the shortcuts folders in the main search; the Store-signed package of its GitHub release, installed through scoop (CmdPal.Extension.Shortcuts)." "External"
         scoop = softwareSystem "Scoop" "Command-line installer for Windows with its buckets." "External"
         github = softwareSystem "GitHub" "Hosts the shortcuts repository." "External"
         psGallery = softwareSystem "PowerShell Gallery" "Source of the PwshSpectreConsole module." "External"
@@ -74,6 +75,9 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         installer -> scoop "Installs Scoop, git and the tool sets"
         installer -> psGallery "Installs PwshSpectreConsole"
         installer -> commandPalette "Installs PowerToys, sets the hotkey and starts it"
+        installer -> shortcutsExtension "Installs it through scoop and sets its folders"
+        commandPalette -> shortcutsExtension "Loads it as an extension"
+        shortcutsExtension -> launcherCatalog "Lists the files of shortcuts and shortcuts_private"
         installer -> hotkeys "Creates the startup shortcut"
         scoopHelper -> scoop "Updates apps and buckets"
         npmInstaller -> scoop "Installs Node.js"

@@ -55,6 +55,11 @@ Describe 'Post-Install: Scoop Buckets' -Tag 'Integration' {
         $buckets = & scoop bucket list 2>&1 | Out-String
         $buckets | Should -Match 'extras'
     }
+
+    It 'xxthunder-scoop-apps bucket is registered' {
+        $buckets = & scoop bucket list 2>&1 | Out-String
+        $buckets | Should -Match 'xxthunder-scoop-apps'
+    }
 }
 
 Describe 'Post-Install: PowerToys' -Tag 'Integration' {
@@ -72,6 +77,25 @@ Describe 'Post-Install: PowerToys' -Tag 'Integration' {
         $json.Hotkey.win | Should -BeFalse
         $json.Hotkey.ctrl | Should -BeFalse
         $json.Hotkey.shift | Should -BeFalse
+    }
+}
+
+Describe 'Post-Install: Shortcuts extension' -Tag 'Integration' {
+
+    It 'installs the Store-signed package' {
+        # The Appx module is a Windows PowerShell module; PowerShell 7 loads it through compatibility
+        Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
+        $package = Get-AppxPackage -Name 'karnomag.ShortcutsforCommandPalette'
+        $package | Should -Not -BeNullOrEmpty
+        "$($package.SignatureKind)" | Should -Be 'Store'
+    }
+
+    It 'sets the folders shortcuts and shortcuts_private' {
+        $settings = Join-Path $env:LOCALAPPDATA 'Packages\karnomag.ShortcutsforCommandPalette_nsydvkza7yaey\LocalState\settings.json'
+        $json = Get-Content $settings -Raw -Encoding UTF8 | ConvertFrom-Json
+        $json.'CmdPal.Extension.Shortcuts.Patterns' -split "`r?`n" | Should -Be @(
+            '%USERPROFILE%\shortcuts\**',
+            '%USERPROFILE%\shortcuts_private\**')
     }
 }
 

@@ -373,6 +373,22 @@ Describe 'scoop_mandatory.json' {
     It 'lists no keypirinha entry' {
         @($script:manifest.apps | Where-Object { $_.Name -eq 'keypirinha' }) | Should -HaveCount 0
     }
+
+    It 'adds the bucket xxthunder-scoop-apps' {
+        $entries = @($script:manifest.buckets | Where-Object { $_.Name -eq 'xxthunder-scoop-apps' })
+
+        $entries | Should -HaveCount 1
+        $entries[0].Source | Should -Be 'https://github.com/xxthunder/xxthunder-scoop-apps'
+    }
+
+    It 'lists cmdpal-shortcuts from xxthunder-scoop-apps after powertoys' {
+        $names = @($script:manifest.apps | ForEach-Object Name)
+        $entries = @($script:manifest.apps | Where-Object { $_.Name -eq 'cmdpal-shortcuts' })
+
+        $entries | Should -HaveCount 1
+        $entries[0].Source | Should -Be 'xxthunder-scoop-apps'
+        [array]::IndexOf($names, 'cmdpal-shortcuts') | Should -BeGreaterThan ([array]::IndexOf($names, 'powertoys'))
+    }
 }
 
 Describe 'Set-CommandPaletteHotkey' {
@@ -518,6 +534,76 @@ Describe 'Set-CommandPaletteHotkey' {
     }
 }
 
+Describe 'Set-ShortcutsExtensionPattern' {
+    BeforeAll {
+        . $script:installScript -InPlace
+        $script:originalLocalAppData = $Env:LOCALAPPDATA
+        $script:patternsKey = 'CmdPal.Extension.Shortcuts.Patterns'
+    }
+
+    BeforeEach {
+        $script:settings = Join-Path $TestDrive 'ext\LocalState\settings.json'
+        Remove-Item (Split-Path $script:settings -Parent) -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    AfterEach {
+        $Env:LOCALAPPDATA = $script:originalLocalAppData
+    }
+
+    AfterAll {
+        $Env:LOCALAPPDATA = $script:originalLocalAppData
+    }
+
+    It 'writes both shortcuts folders, one per line, with %USERPROFILE% unexpanded' {
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings
+
+        $json = Get-Content $script:settings -Raw | ConvertFrom-Json
+        @($json.PSObject.Properties.Name) | Should -Be @($script:patternsKey)
+        $json.$script:patternsKey -split "`r?`n" | Should -Be @(
+            '%USERPROFILE%\shortcuts\**',
+            '%USERPROFILE%\shortcuts_private\**')
+    }
+
+    It 'replaces the patterns and keeps every other setting' {
+        New-Item -ItemType Directory -Path (Split-Path $script:settings -Parent) -Force | Out-Null
+        Set-Content -Path $script:settings -Value '{"CmdPal.Extension.Shortcuts.Patterns":"C:\\old\\**","CmdPal.Extension.Shortcuts.Extensions":".url .lnk"}'
+
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings
+
+        $json = Get-Content $script:settings -Raw | ConvertFrom-Json
+        $json.$script:patternsKey | Should -Not -Match 'old'
+        $json.'CmdPal.Extension.Shortcuts.Extensions' | Should -Be '.url .lnk'
+    }
+
+    It 'writes nothing with -WhatIf' {
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings -WhatIf
+
+        Test-Path $script:settings | Should -BeFalse
+    }
+
+    It 'leaves a malformed file untouched and warns' {
+        New-Item -ItemType Directory -Path (Split-Path $script:settings -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:settings, '{ not json')
+        $before = [System.IO.File]::ReadAllBytes($script:settings)
+
+        # Called directly (not in a scriptblock) so $w lands in this scope; a throw still fails the It.
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings -WarningVariable w -WarningAction SilentlyContinue
+
+        [System.IO.File]::ReadAllBytes($script:settings) | Should -Be $before
+        $w | Should -Not -BeNullOrEmpty
+    }
+
+    It 'defaults to the settings of the Store package under LOCALAPPDATA' {
+        $Env:LOCALAPPDATA = Join-Path $TestDrive 'local'
+
+        Set-ShortcutsExtensionPattern
+
+        $expected = Join-Path $Env:LOCALAPPDATA 'Packages\karnomag.ShortcutsforCommandPalette_nsydvkza7yaey\LocalState\settings.json'
+        Test-Path $expected | Should -BeTrue
+        (Get-Content $expected -Raw | ConvertFrom-Json).$script:patternsKey | Should -Match 'shortcuts_private'
+    }
+}
+
 Describe 'Invoke-Install' {
     BeforeAll {
         . $script:installScript -InPlace
@@ -528,7 +614,8 @@ Describe 'Invoke-Install' {
         $Env:USERPROFILE = Join-Path $TestDrive 'home'
         $script:calls = [System.Collections.Generic.List[string]]::new()
         foreach ($step in 'Install-Scoop', 'Install-ScoopDependency', 'Install-Git', 'Install-MandatoryToolset',
-            'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'Set-CommandPaletteHotkey', 'Start-Launcher') {
+            'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'Set-CommandPaletteHotkey',
+            'Set-ShortcutsExtensionPattern', 'Start-Launcher') {
             $name = $step
             $calls = $script:calls
             Mock $name { $calls.Add($name) }.GetNewClosure()
@@ -556,7 +643,7 @@ Describe 'Invoke-Install' {
             $script:calls | Should -Be @(
                 'Install-Scoop', 'Install-ScoopDependency', 'Install-Git', 'Install-MandatoryToolset',
                 'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'New-Directory',
-                'New-StartupShortcut', 'Set-CommandPaletteHotkey', 'Start-Launcher')
+                'New-StartupShortcut', 'Set-CommandPaletteHotkey', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
         }
 
         It 'creates the private shortcuts directory' {
@@ -591,10 +678,10 @@ Describe 'Invoke-Install' {
             Should -Invoke New-StartupShortcut -Times 0 -Exactly
         }
 
-        It 'still configures the hotkey and starts the launcher last' {
+        It 'still configures the hotkey and the folders and starts the launcher last' {
             Invoke-Install -ShortcutsDir 'C:\sc'
 
-            $script:calls[-2..-1] | Should -Be @('Set-CommandPaletteHotkey', 'Start-Launcher')
+            $script:calls[-3..-1] | Should -Be @('Set-CommandPaletteHotkey', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
         }
     }
 }
