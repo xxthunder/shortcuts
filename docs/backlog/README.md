@@ -14,7 +14,6 @@
 - [SC-095 — setup-dev-stack polish from the SC-066a review](sc-095.md)
 - [SC-094 — The gate as a script in the repository](sc-094.md)
 - [SC-090 — update-scoop's tests assert every clause of its requirements](sc-090.md)
-- [SC-089 — The install sets up the Shortcuts extension for Command Palette with both shortcuts folders](sc-089.md)
 - [SC-088 — A failed Ubuntu install in the Podman integration test shows its cause](sc-088.md)
 - [SC-082 — px-proxy sets the proxy variables in the user environment](sc-082.md)
 - [SC-081 — Setup CA with the default URL misses the intranet root CA](sc-081.md)
@@ -44,6 +43,7 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
+- [SC-089 — The install sets up the Shortcuts extension for Command Palette with both shortcuts folders](sc-089.md)
 - [SC-086 — Replace Keypirinha with PowerToys Command Palette on Alt+Space](sc-086.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
