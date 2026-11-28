@@ -89,5 +89,5 @@ The `[settings]` of `px.ini` are the defaults `log = 0`, `workers = 1`, `threads
 ```{req} the window stays open until a key is pressed
 :id: REQ_PX_WAIT_KEY
 
-By default px-proxy waits for a key before it exits, after a failure too, so a window opened from Keypirinha stays readable. `-WaitForKey:$false` turns it off; in CI and tests it never waits, and a host without an interactive console does not fail.
+By default px-proxy waits for a key before it exits, after a failure too, so a window opened from the launcher stays readable. `-WaitForKey:$false` turns it off; in CI and tests it never waits, and a host without an interactive console does not fail.
 ```
