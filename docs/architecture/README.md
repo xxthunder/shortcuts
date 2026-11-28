@@ -53,6 +53,7 @@ Records of significant architectural decisions, their context, and consequences.
 - [ADR-0007: release is an orphan branch that CI builds from an allow-list](adr/0007-release-is-an-orphan-branch-built-from-an-allow-list.md)
 - [ADR-0008: px takes the upstream proxy from Windows on every request](adr/0008-px-takes-the-upstream-from-windows.md)
 - [ADR-0009: Command Palette replaces Keypirinha as the launcher](adr/0009-command-palette-replaces-keypirinha-as-the-launcher.md)
+- [ADR-0010: The Shortcuts extension is installed through scoop from the Store-signed bundle](adr/0010-the-shortcuts-extension-is-installed-through-scoop-from-the-store-signed-bundle.md)
 
 ```{toctree}
 :hidden:

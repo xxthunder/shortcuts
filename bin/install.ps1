@@ -12,7 +12,8 @@
 
     Local mode (.\install.ps1 -InPlace):
         Sources lib utilities, installs Scoop dependencies, mandatory and optional
-        tools, sets the Command Palette hotkey to Alt+Space, and starts PowerToys.
+        tools, sets the Command Palette hotkey to Alt+Space and the folders of the
+        Shortcuts extension, and starts PowerToys.
 
     Can be dot-sourced (. .\install.ps1) to expose functions without running main logic.
 
@@ -223,7 +224,7 @@ else {
     function Install-MandatoryToolset {
         <#
         .SYNOPSIS
-            Installs mandatory tools from scoop_mandatory.json (pwsh, powertoys + extras bucket).
+            Installs mandatory tools from scoop_mandatory.json (pwsh, powertoys, cmdpal-shortcuts).
         #>
         $mandatoryJson = Join-Path $script:repoRoot 'scoop_mandatory.json'
         Write-Status "Installing mandatory tools..."
@@ -248,6 +249,56 @@ else {
         }
     }
 
+    function Set-JsonSetting {
+        <#
+        .SYNOPSIS
+            Sets one top-level key of a JSON settings file and keeps every other setting.
+        .DESCRIPTION
+            Creates the file and its directory when there is none; an empty file counts as
+            none. A file that is not a JSON object is left unchanged, with a warning. Writes
+            UTF-8 without a byte order mark.
+        #>
+        [CmdletBinding(SupportsShouldProcess)]
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$Path,
+            [Parameter(Mandatory = $true)]
+            [string]$Name,
+            [Parameter(Mandatory = $true)]
+            [object]$Value,
+            [string]$Action = "Set $Name"
+        )
+
+        if (-not $PSCmdlet.ShouldProcess($Path, $Action)) {
+            return
+        }
+        $settings = $null
+        if (Test-Path $Path) {
+            $raw = Get-Content $Path -Raw -Encoding UTF8
+            if (-not [string]::IsNullOrWhiteSpace($raw)) {
+                try {
+                    $settings = $raw | ConvertFrom-Json
+                }
+                catch {
+                    $settings = $null
+                }
+                if ($settings -isnot [System.Management.Automation.PSCustomObject]) {
+                    Write-Warning "Settings '$Path' are not a JSON object; $Name left unchanged."
+                    return
+                }
+            }
+        }
+        else {
+            New-Item -ItemType Directory -Path (Split-Path $Path -Parent) -Force | Out-Null
+        }
+        if ($null -eq $settings) {
+            $settings = [pscustomobject]@{}
+        }
+        $settings | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
+        $json = $settings | ConvertTo-Json -Depth 10
+        [System.IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding $false))
+    }
+
     function Set-CommandPaletteHotkey {
         <#
         .SYNOPSIS
@@ -262,33 +313,26 @@ else {
         )
 
         $hotkey = [pscustomobject]@{ win = $false; ctrl = $false; alt = $true; shift = $false; code = 32; key = '' }
-        if ($PSCmdlet.ShouldProcess($SettingsPath, 'Set Command Palette hotkey to Alt+Space')) {
-            $settings = $null
-            if (Test-Path $SettingsPath) {
-                $raw = Get-Content $SettingsPath -Raw -Encoding UTF8
-                if (-not [string]::IsNullOrWhiteSpace($raw)) {
-                    try {
-                        $settings = $raw | ConvertFrom-Json
-                    }
-                    catch {
-                        $settings = $null
-                    }
-                    if ($settings -isnot [System.Management.Automation.PSCustomObject]) {
-                        Write-Warning "Command Palette settings '$SettingsPath' are not a JSON object; hotkey left unchanged."
-                        return
-                    }
-                }
-            }
-            else {
-                New-Item -ItemType Directory -Path (Split-Path $SettingsPath -Parent) -Force | Out-Null
-            }
-            if ($null -eq $settings) {
-                $settings = [pscustomobject]@{}
-            }
-            $settings | Add-Member -NotePropertyName Hotkey -NotePropertyValue $hotkey -Force
-            $json = $settings | ConvertTo-Json -Depth 10
-            [System.IO.File]::WriteAllText($SettingsPath, $json, (New-Object System.Text.UTF8Encoding $false))
-        }
+        Set-JsonSetting -Path $SettingsPath -Name 'Hotkey' -Value $hotkey -Action 'Set Command Palette hotkey to Alt+Space'
+    }
+
+    function Set-ShortcutsExtensionPattern {
+        <#
+        .SYNOPSIS
+            Sets the folders of the Shortcuts extension to shortcuts and shortcuts_private.
+        .DESCRIPTION
+            Merges the key CmdPal.Extension.Shortcuts.Patterns into the settings.json of the
+            extension's Store package and keeps every other setting. The value holds one
+            pattern per line; the extension expands %USERPROFILE% itself. A running Command
+            Palette picks it up after a restart.
+        #>
+        [CmdletBinding(SupportsShouldProcess)]
+        param(
+            [string]$SettingsPath = (Join-Path $Env:LOCALAPPDATA 'Packages\karnomag.ShortcutsforCommandPalette_nsydvkza7yaey\LocalState\settings.json')
+        )
+
+        $patterns = @('%USERPROFILE%\shortcuts\**', '%USERPROFILE%\shortcuts_private\**') -join "`r`n"
+        Set-JsonSetting -Path $SettingsPath -Name 'CmdPal.Extension.Shortcuts.Patterns' -Value $patterns -Action 'Set the Shortcuts extension folders'
     }
 
     function Invoke-Install {
@@ -317,6 +361,7 @@ else {
         }
 
         Set-CommandPaletteHotkey
+        Set-ShortcutsExtensionPattern
 
         # Start PowerToys (skipped in CI)
         Start-Launcher

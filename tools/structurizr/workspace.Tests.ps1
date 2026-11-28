@@ -45,6 +45,18 @@ Describe 'Architecture model' {
         $script:dsl | Should -Match 'installer\s*->\s*commandPalette\s+"'
     }
 
+    It 'Should model the Shortcuts extension as an external system' {
+        $script:dsl | Should -Match 'shortcutsExtension\s*=\s*softwareSystem\s+"Shortcuts for Command Palette"'
+    }
+
+    It 'Should let the installer install the Shortcuts extension and set its folders' {
+        $script:dsl | Should -Match 'installer\s*->\s*shortcutsExtension\s+"'
+    }
+
+    It 'Should let the Shortcuts extension list the launcher catalog' {
+        $script:dsl | Should -Match 'shortcutsExtension\s*->\s*launcherCatalog\s+"'
+    }
+
     It 'Should not define a keypirinha identifier' {
         $script:dsl | Should -Not -Match '(?i)\bkeypirinha\b\s*='
         $script:dsl | Should -Not -Match '(?i)->\s*keypirinha\b|\bkeypirinha\s*->'

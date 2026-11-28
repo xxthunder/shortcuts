@@ -7,6 +7,10 @@
         {
             "Name": "extras",
             "Source": "https://github.com/ScoopInstaller/Extras"
+        },
+        {
+            "Name": "xxthunder-scoop-apps",
+            "Source": "https://github.com/xxthunder/xxthunder-scoop-apps"
         }
     ],
     "apps": [
@@ -17,6 +21,10 @@
         {
             "Source": "extras",
             "Name": "powertoys"
+        },
+        {
+            "Source": "xxthunder-scoop-apps",
+            "Name": "cmdpal-shortcuts"
         }
     ]
 }
