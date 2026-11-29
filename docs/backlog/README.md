@@ -43,6 +43,7 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
+- [SC-097 — The install removes Keypirinha or splits Alt+Space and Win+Alt+Space with it](sc-097.md)
 - [SC-089 — The install sets up the Shortcuts extension for Command Palette with both shortcuts folders](sc-089.md)
 - [SC-086 — Replace Keypirinha with PowerToys Command Palette on Alt+Space](sc-086.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
