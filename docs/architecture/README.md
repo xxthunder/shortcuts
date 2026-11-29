@@ -54,6 +54,7 @@ Records of significant architectural decisions, their context, and consequences.
 - [ADR-0008: px takes the upstream proxy from Windows on every request](adr/0008-px-takes-the-upstream-from-windows.md)
 - [ADR-0009: Command Palette replaces Keypirinha as the launcher](adr/0009-command-palette-replaces-keypirinha-as-the-launcher.md)
 - [ADR-0010: The Shortcuts extension is installed through scoop from the Store-signed bundle](adr/0010-the-shortcuts-extension-is-installed-through-scoop-from-the-store-signed-bundle.md)
+- [ADR-0011: The install settles the launcher hotkeys from their settings and asks only on a conflict](adr/0011-the-install-settles-the-launcher-hotkeys-from-their-settings-and-asks-only-on-a-conflict.md)
 
 ```{toctree}
 :hidden:

@@ -57,13 +57,17 @@ Describe 'Architecture model' {
         $script:dsl | Should -Match 'shortcutsExtension\s*->\s*launcherCatalog\s+"'
     }
 
-    It 'Should not define a keypirinha identifier' {
-        $script:dsl | Should -Not -Match '(?i)\bkeypirinha\b\s*='
-        $script:dsl | Should -Not -Match '(?i)->\s*keypirinha\b|\bkeypirinha\s*->'
+    It 'Should model Keypirinha only as the old launcher the installer migrates from' {
+        $script:dsl | Should -Match 'keypirinha\s*=\s*softwareSystem\s+"Keypirinha"'
+        $script:dsl | Should -Match 'installer\s*->\s*keypirinha\s+"'
+        $relations = [regex]::Matches($script:dsl, '(?im)^\s*(\w+)\s*->\s*(\w+)') | Where-Object {
+            $_.Groups[1].Value -eq 'keypirinha' -or $_.Groups[2].Value -eq 'keypirinha'
+        }
+        @($relations | ForEach-Object { $_.Groups[1].Value }) | Should -Be @('installer')
     }
 
-    It 'Should not mention Keypirinha anywhere' {
-        $script:dsl | Should -Not -Match '(?i)keypirinha'
+    It 'Should let the Shortcuts extension launch <_>' -ForEach @('helperCommands', 'wslManager', 'scoopHelper', 'proxyTools', 'installer', 'architectureViewer') {
+        $script:dsl | Should -Match ('shortcutsExtension\s*->\s*' + $_ + '\s+"')
     }
 
     It 'Should define the view <_>' -ForEach $script:views {

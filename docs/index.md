@@ -57,7 +57,7 @@ irm https://raw.githubusercontent.com/xxthunder/shortcuts/refs/heads/develop/bin
 **3. Wait for installation to complete**
 
 - The script will install Scoop (package manager), PowerToys (with Command Palette) and the Shortcuts extension for Command Palette, set **Alt+Space** as its hotkey, point the extension at the shortcuts folders and start PowerToys
-- On a machine where PowerToys already ran, restart PowerToys once (tray icon, Exit, then start PowerToys) so Command Palette picks up the hotkey
+- When PowerToys already runs and the install changed Command Palette's hotkey or the extension's folders, it restarts PowerToys so Command Palette picks them up
 
 **4. Start using Shortcuts!**
 
@@ -92,16 +92,12 @@ The extension is the Store-signed package of its GitHub release, installed throu
 
 ### Coming from Keypirinha?
 
-The installer no longer installs Keypirinha. If you still have it, remove it. Keypirinha holds **Alt+Space** while it runs, so:
+The installer no longer installs Keypirinha. When it finds one installed through Scoop, it asks:
 
-1. Exit Keypirinha (tray icon, Exit).
-2. Uninstall it:
+1. **Remove** (Enter) or **Keep** Keypirinha. Remove stops it, runs `scoop uninstall keypirinha` and takes it out of the Windows autostart; its profile stays in Scoop's `persist` folder, so `scoop install keypirinha` brings it back as it was. Command Palette gets **Alt+Space**.
+2. Kept: which launcher gets **Alt+Space**, **Command Palette** (Enter) or **Keypirinha**. The other one gets **Win+Alt+Space**, so both work side by side.
 
-```powershell
-scoop uninstall keypirinha
-```
-
-3. Restart PowerToys (tray icon, Exit, then start PowerToys) so Command Palette picks up **Alt+Space**.
+Once the two launchers are split like this, a later install or update asks nothing and keeps both hotkeys. Keypirinha picks up its new hotkey at once, and the installer restarts PowerToys so Command Palette picks up its own.
 
 ## Managing Shortcuts
 
@@ -197,7 +193,7 @@ Set-ExecutionPolicy Bypass -Scope Process -Force; irm https://raw.githubusercont
 1. PowerToys is running (look for its icon in the system tray)
 2. If missing, start PowerToys from the Start Menu
 3. Another app may use the same hotkey; close it and try again
-4. Run the installation command again; it sets the hotkey. Then restart PowerToys (tray icon, Exit, then start PowerToys)
+4. Run the installation command again; it sets the hotkey and restarts PowerToys when the hotkey changed
 
 **Still not working?** Reinstall PowerToys:
 
