@@ -337,6 +337,7 @@ Describe 'Start-Launcher' {
 
     It 'starts PowerToys only outside CI' {
         Mock Test-RunningInCIorTestEnvironment { $false }
+        Mock Get-Process { $null } -ParameterFilter { $Name -contains 'PowerToys' }
 
         Start-Launcher
 
@@ -352,9 +353,61 @@ Describe 'Start-Launcher' {
     It 'starts no launcher in CI' {
         Mock Test-RunningInCIorTestEnvironment { $true }
 
-        Start-Launcher
+        Start-Launcher -Restart
 
         Should -Invoke Start-Process -Times 0
+    }
+
+    Context 'with PowerToys running' {
+        BeforeEach {
+            Mock Test-RunningInCIorTestEnvironment { $false }
+            Mock Get-Process { @([pscustomobject]@{ Name = 'PowerToys'; Id = 42 }) } -ParameterFilter { $Name -contains 'PowerToys' }
+            Mock Stop-Process {}
+            Mock Wait-Process {}
+        }
+
+        It 'starts no second PowerToys when nothing has to be restarted' {
+            Start-Launcher
+
+            Should -Invoke Start-Process -Times 0 -Exactly
+            Should -Invoke Stop-Process -Times 0 -Exactly
+        }
+
+        It 'stops PowerToys, Command Palette and the extension and starts PowerToys again with -Restart' {
+            Start-Launcher -Restart
+
+            Should -Invoke Get-Process -Times 1 -Exactly -ParameterFilter {
+                ($Name -contains 'PowerToys') -and ($Name -contains 'Microsoft.CmdPal.UI') -and ($Name -contains 'CmdPal.Extension.Shortcuts')
+            }
+            Should -Invoke Stop-Process -Times 1 -Exactly
+            Should -Invoke Start-Process -Times 1 -Exactly -ParameterFilter {
+                $FilePath -eq (Join-Path $Env:USERPROFILE 'scoop\apps\powertoys\current\PowerToys.exe')
+            }
+        }
+    }
+
+    It 'warns and starts nothing when PowerToys cannot be stopped' {
+        Mock Test-RunningInCIorTestEnvironment { $false }
+        Mock Get-Process { @([pscustomobject]@{ Name = 'PowerToys'; Id = 42 }) } -ParameterFilter { $Name -contains 'PowerToys' }
+        Mock Stop-Process { throw 'Access is denied' }
+        Mock Wait-Process {}
+
+        # Called directly (not in a scriptblock) so $w lands in this scope; a throw still fails the It.
+        Start-Launcher -Restart -WarningVariable w -WarningAction SilentlyContinue
+
+        Should -Invoke Start-Process -Times 0 -Exactly
+        $w | Should -Match 'restart PowerToys'
+    }
+
+    It 'just starts PowerToys with -Restart when it is not running' {
+        Mock Test-RunningInCIorTestEnvironment { $false }
+        Mock Get-Process { $null } -ParameterFilter { $Name -contains 'PowerToys' }
+        Mock Stop-Process {}
+
+        Start-Launcher -Restart
+
+        Should -Invoke Stop-Process -Times 0 -Exactly
+        Should -Invoke Start-Process -Times 1 -Exactly
     }
 }
 
@@ -523,6 +576,35 @@ Describe 'Set-CommandPaletteHotkey' {
         $json.Hotkey.win | Should -BeFalse
     }
 
+    It 'reports a change once and leaves an unchanged file untouched' {
+        Set-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeTrue
+        $before = (Get-Item $script:settings).LastWriteTimeUtc
+        $bytes = [System.IO.File]::ReadAllBytes($script:settings)
+
+        Set-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeFalse
+
+        [System.IO.File]::ReadAllBytes($script:settings) | Should -Be $bytes
+        (Get-Item $script:settings).LastWriteTimeUtc | Should -Be $before
+    }
+
+    It 'reports no change when the file holds the same hotkey with its keys in another order' {
+        New-Item -ItemType Directory -Path (Split-Path $script:settings -Parent) -Force | Out-Null
+        Set-Content -Path $script:settings -Value '{"Hotkey":{"key":"","code":32,"shift":false,"alt":true,"ctrl":false,"win":false},"ShowAppDetails":true}'
+
+        Set-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeFalse
+    }
+
+    It 'sets Win+Alt+Space with -Hotkey Win+Alt+Space' {
+        Set-CommandPaletteHotkey -Hotkey 'Win+Alt+Space' -SettingsPath $script:settings
+
+        $json = Get-Content $script:settings -Raw | ConvertFrom-Json
+        $json.Hotkey.win | Should -BeTrue
+        $json.Hotkey.alt | Should -BeTrue
+        $json.Hotkey.ctrl | Should -BeFalse
+        $json.Hotkey.shift | Should -BeFalse
+        $json.Hotkey.code | Should -Be 32
+    }
+
     It 'defaults to the Command Palette package settings under LOCALAPPDATA' {
         $Env:LOCALAPPDATA = Join-Path $TestDrive 'local'
 
@@ -562,6 +644,11 @@ Describe 'Set-ShortcutsExtensionPattern' {
         $json.$script:patternsKey -split "`r?`n" | Should -Be @(
             '%USERPROFILE%\shortcuts\**',
             '%USERPROFILE%\shortcuts_private\**')
+    }
+
+    It 'reports a change only when the folders change' {
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings | Should -BeTrue
+        Set-ShortcutsExtensionPattern -SettingsPath $script:settings | Should -BeFalse
     }
 
     It 'replaces the patterns and keeps every other setting' {
@@ -604,6 +691,360 @@ Describe 'Set-ShortcutsExtensionPattern' {
     }
 }
 
+Describe 'ConvertTo-CanonicalHotkey' {
+    BeforeAll {
+        . $script:installScript -InPlace
+    }
+
+    It 'writes <Text> as <Expected>' -ForEach @(
+        @{ Text = 'Alt+Space'; Expected = 'Alt+Space' }
+        @{ Text = ' alt + space '; Expected = 'Alt+Space' }
+        @{ Text = 'Alt+Win+Space'; Expected = 'Win+Alt+Space' }
+        @{ Text = 'win+alt+SPACE'; Expected = 'Win+Alt+Space' }
+        @{ Text = 'Ctrl+Win+K'; Expected = 'Win+Ctrl+K' }
+        @{ Text = 'Shift+Alt+Return'; Expected = 'Alt+Shift+Return' }
+        @{ Text = 'F12'; Expected = 'F12' }
+        @{ Text = ' LWin+Alt+Space '; Expected = 'LWin+Alt+Space' }
+        @{ Text = 'Control+Alt+Space'; Expected = 'Control+Alt+Space' }
+    ) {
+        ConvertTo-CanonicalHotkey $Text | Should -BeExactly $Expected
+    }
+
+    It 'returns nothing for an empty value' {
+        ConvertTo-CanonicalHotkey '  ' | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Keypirinha hotkey in Keypirinha.ini' {
+    BeforeAll {
+        . $script:installScript -InPlace
+    }
+
+    BeforeEach {
+        $script:ini = Join-Path $TestDrive 'kp\portable\Profile\User\Keypirinha.ini'
+        Remove-Item (Join-Path $TestDrive 'kp') -Recurse -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'reads hotkey_run of [app] in canonical form' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`r`nlaunch_at_startup = yes`r`nhotkey_run = alt+space`r`n`r`n[gui]`r`ntheme = Anthracite`r`n")
+
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeExactly 'Alt+Space'
+    }
+
+    It 'reads nothing when hotkey_run is only commented out or in another section' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`r`n#hotkey_run = Alt+Space`r`n[gui]`r`nhotkey_run = Alt+Space`r`n")
+
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeNullOrEmpty
+    }
+
+    It 'reads nothing when there is no file' {
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeNullOrEmpty
+    }
+
+    It 'replaces hotkey_run in [app] and keeps every other line' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`r`nlaunch_at_startup = yes`r`nhotkey_run = Alt+Space`r`n`r`n[gui]`r`ntheme = Anthracite`r`n")
+
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini
+
+        [System.IO.File]::ReadAllText($script:ini) | Should -BeExactly "[app]`r`nlaunch_at_startup = yes`r`nhotkey_run = Win+Alt+Space`r`n`r`n[gui]`r`ntheme = Anthracite`r`n"
+    }
+
+    It 'keeps LF line endings and no byte order mark' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`nhotkey_run = Alt+Space`n[gui]`ntheme = Anthracite`n")
+
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini
+
+        [System.IO.File]::ReadAllText($script:ini) | Should -BeExactly "[app]`nhotkey_run = Win+Alt+Space`n[gui]`ntheme = Anthracite`n"
+    }
+
+    It 'keeps a UTF-8 byte order mark' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`r`nhotkey_run = Alt+Space`r`n", (New-Object System.Text.UTF8Encoding $true))
+
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini
+
+        $bytes = [System.IO.File]::ReadAllBytes($script:ini)
+        ($bytes[0..2] -join ',') | Should -Be '239,187,191'
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeExactly 'Win+Alt+Space'
+    }
+
+    It 'adds hotkey_run right below [app] when the section has none' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[app]`r`n#hotkey_run = Ctrl+Win+K`r`n[gui]`r`ntheme = Anthracite`r`n")
+
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini
+
+        [System.IO.File]::ReadAllText($script:ini) | Should -BeExactly "[app]`r`nhotkey_run = Win+Alt+Space`r`n#hotkey_run = Ctrl+Win+K`r`n[gui]`r`ntheme = Anthracite`r`n"
+    }
+
+    It 'adds an [app] section when the file has none' {
+        New-Item -ItemType Directory -Path (Split-Path $script:ini -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($script:ini, "[gui]`r`ntheme = Anthracite`r`n")
+
+        Set-KeypirinhaHotkey -Hotkey 'Alt+Space' -IniPath $script:ini
+
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeExactly 'Alt+Space'
+        [System.IO.File]::ReadAllText($script:ini) | Should -Match 'theme = Anthracite'
+    }
+
+    It 'creates the file and its directory when there is none' {
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini
+
+        Get-KeypirinhaHotkey -IniPath $script:ini | Should -BeExactly 'Win+Alt+Space'
+    }
+
+    It 'writes nothing with -WhatIf' {
+        Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $script:ini -WhatIf
+
+        Test-Path $script:ini | Should -BeFalse
+    }
+}
+
+Describe 'Get-CommandPaletteHotkey' {
+    BeforeAll {
+        . $script:installScript -InPlace
+    }
+
+    BeforeEach {
+        $script:settings = Join-Path $TestDrive 'cpget\settings.json'
+        New-Item -ItemType Directory -Path (Split-Path $script:settings -Parent) -Force | Out-Null
+        Remove-Item $script:settings -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'reads <Expected> from <Json>' -ForEach @(
+        @{ Json = '{"Hotkey":{"win":false,"ctrl":false,"alt":true,"shift":false,"code":32,"key":""}}'; Expected = 'Alt+Space' }
+        @{ Json = '{"Hotkey":{"win":true,"ctrl":false,"alt":true,"shift":false,"code":32,"key":""}}'; Expected = 'Win+Alt+Space' }
+        @{ Json = '{"Hotkey":{"win":false,"ctrl":true,"alt":false,"shift":false,"code":75,"key":""}}'; Expected = 'Other' }
+    ) {
+        [System.IO.File]::WriteAllText($script:settings, $Json)
+
+        Get-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeExactly $Expected
+    }
+
+    It 'reads Other, under strict mode, when Hotkey is <Case>' -ForEach @(
+        @{ Case = 'null'; Json = '{"Hotkey":null}' }
+        @{ Case = 'a partial object'; Json = '{"Hotkey":{"win":false,"code":32}}' }
+        @{ Case = 'a string'; Json = '{"Hotkey":"Alt+Space"}' }
+    ) {
+        [System.IO.File]::WriteAllText($script:settings, $Json)
+        Set-StrictMode -Version Latest
+
+        Get-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeExactly 'Other'
+    }
+
+    It 'reads nothing when the file has no Hotkey' {
+        [System.IO.File]::WriteAllText($script:settings, '{"ShowAppDetails":true}')
+
+        Get-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeNullOrEmpty
+    }
+
+    It 'reads nothing when there is no file or it is no JSON' {
+        Get-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeNullOrEmpty
+        [System.IO.File]::WriteAllText($script:settings, '{ not json')
+        Get-CommandPaletteHotkey -SettingsPath $script:settings | Should -BeNullOrEmpty
+    }
+}
+
+Describe 'Remove-Keypirinha' {
+    BeforeAll {
+        . $script:installScript -InPlace
+    }
+
+    BeforeEach {
+        Mock Get-Process { @([pscustomobject]@{ Name = 'keypirinha-x64'; Id = 4711 }) } -ParameterFilter { $Name -contains 'keypirinha' }
+        Mock Stop-Process {}
+        Mock Invoke-CommandLine {}
+        Mock Remove-ItemProperty {}
+    }
+
+    It 'stops Keypirinha, uninstalls it through scoop and removes its Run entry' {
+        Remove-Keypirinha
+
+        Should -Invoke Stop-Process -Times 1 -Exactly
+        Should -Invoke Invoke-CommandLine -Times 1 -Exactly -ParameterFilter { $CommandLine -eq 'scoop uninstall keypirinha' -and $StopAtError -eq $true }
+        Should -Invoke Remove-ItemProperty -Times 1 -Exactly -ParameterFilter {
+            $Path -eq 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -and $Name -eq 'Keypirinha'
+        }
+    }
+
+    It 'keeps the persisted profile: no purge' {
+        Remove-Keypirinha
+
+        Should -Invoke Invoke-CommandLine -Times 0 -Exactly -ParameterFilter { $CommandLine -match '-p|--purge' }
+    }
+
+    It 'changes nothing with -WhatIf' {
+        Remove-Keypirinha -WhatIf
+
+        Should -Invoke Stop-Process -Times 0 -Exactly
+        Should -Invoke Invoke-CommandLine -Times 0 -Exactly
+        Should -Invoke Remove-ItemProperty -Times 0 -Exactly
+    }
+}
+
+Describe 'Invoke-LauncherMigration' {
+    BeforeAll {
+        . $script:installScript -InPlace
+    }
+
+    BeforeEach {
+        $script:kpRoot = Join-Path $TestDrive 'scoop\apps\keypirinha'
+        Remove-Item $script:kpRoot -Recurse -Force -ErrorAction SilentlyContinue
+        Mock Set-CommandPaletteHotkey {}
+        Mock Set-KeypirinhaHotkey {}
+        Mock Remove-Keypirinha {}
+        Mock Get-Process { $null } -ParameterFilter { $Name -contains 'keypirinha' }
+        Mock Get-KeypirinhaHotkey { 'Alt+Space' }
+        Mock Get-CommandPaletteHotkey { $null }
+    }
+
+    Context 'without Keypirinha' {
+        It 'gives Alt+Space to Command Palette and asks nothing' {
+            Mock Get-UserChoice { throw 'asked' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Set-CommandPaletteHotkey -Times 1 -Exactly -ParameterFilter { $Hotkey -eq 'Alt+Space' }
+            Should -Invoke Set-KeypirinhaHotkey -Times 0 -Exactly
+            Should -Invoke Remove-Keypirinha -Times 0 -Exactly
+        }
+    }
+
+    It 'counts a Keypirinha folder without current as no Keypirinha' {
+        New-Item -ItemType Directory -Path $script:kpRoot -Force | Out-Null
+        Mock Get-UserChoice { throw 'asked' }
+
+        Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+        Should -Invoke Set-CommandPaletteHotkey -Times 1 -Exactly -ParameterFilter { $Hotkey -eq 'Alt+Space' }
+    }
+
+    It 'returns whether the Command Palette hotkey changed' {
+        Mock Set-CommandPaletteHotkey { $true }
+
+        Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot | Should -BeTrue
+    }
+
+    Context 'with Keypirinha' {
+        BeforeEach {
+            New-Item -ItemType Directory -Path (Join-Path $script:kpRoot 'current') -Force | Out-Null
+        }
+
+        It 'returns no change, under strict mode, when the launchers are already split' {
+            Set-StrictMode -Version Latest
+            Mock Get-CommandPaletteHotkey { 'Alt+Space' }
+            Mock Get-KeypirinhaHotkey { 'Win+Alt+Space' } -ParameterFilter { $IniPath -like '*keypirinha?current?portable?Profile?User?Keypirinha.ini' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot | Should -BeFalse
+
+            Should -Invoke Get-KeypirinhaHotkey -Times 1 -Exactly -ParameterFilter { $IniPath -like '*keypirinha?current?portable?Profile?User?Keypirinha.ini' }
+        }
+
+        It 'keeps Keypirinha in CI: the first question answers Keep' {
+            Mock Get-UserChoice { 'Keep' } -ParameterFilter { $options -contains 'Remove' }
+            Mock Get-UserChoice { 'Command Palette' } -ParameterFilter { $options -contains 'Keypirinha' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Get-UserChoice -Times 1 -Exactly -ParameterFilter { $options -contains 'Remove' -and $valueForCi -eq 'Keep' }
+        }
+
+        It 'returns the change of the Command Palette hotkey on Keep, not the output of the other steps' {
+            Mock Set-CommandPaletteHotkey { $true }
+            Mock Set-KeypirinhaHotkey { 'noise' }
+            Mock Get-UserChoice { 'Keep' } -ParameterFilter { $options -contains 'Remove' }
+            Mock Get-UserChoice { 'Command Palette' } -ParameterFilter { $options -contains 'Keypirinha' }
+
+            $result = @(Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot)
+
+            $result | Should -HaveCount 1
+            $result[0] | Should -BeTrue
+        }
+
+        It 'returns the change of the Command Palette hotkey on Remove, not the output of the removal' {
+            Mock Set-CommandPaletteHotkey { $true }
+            Mock Remove-Keypirinha { 'scoop output' }
+            Mock Get-UserChoice { 'Remove' }
+
+            $result = @(Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot)
+
+            $result | Should -HaveCount 1
+            $result[0] | Should -BeTrue
+        }
+
+        It 'asks nothing and changes no key when the launchers already split <Cp> and <Kp>' -ForEach @(
+            @{ Cp = 'Alt+Space'; Kp = 'Win+Alt+Space' }
+            @{ Cp = 'Win+Alt+Space'; Kp = 'Alt+Space' }
+        ) {
+            $cp = $Cp; $kp = $Kp
+            Mock Get-CommandPaletteHotkey { $cp }.GetNewClosure()
+            Mock Get-KeypirinhaHotkey { $kp }.GetNewClosure()
+            Mock Get-UserChoice { throw 'asked' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Set-CommandPaletteHotkey -Times 0 -Exactly
+            Should -Invoke Set-KeypirinhaHotkey -Times 0 -Exactly
+            Should -Invoke Remove-Keypirinha -Times 0 -Exactly
+        }
+
+        It 'offers removal as the default and says whether Keypirinha is running' {
+            Mock Get-Process { @([pscustomobject]@{ Name = 'keypirinha-x64' }) } -ParameterFilter { $Name -contains 'keypirinha' }
+            Mock Get-UserChoice { 'Remove' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Get-UserChoice -Times 1 -Exactly -ParameterFilter {
+                $defaultOption -eq 'Remove' -and ($options -join ',') -eq 'Remove,Keep' -and $message -match '\(running\)'
+            }
+        }
+
+        It 'says when Keypirinha is not running' {
+            Mock Get-UserChoice { 'Remove' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Get-UserChoice -Times 1 -Exactly -ParameterFilter { $message -match '\(not running\)' }
+        }
+
+        It 'removes Keypirinha and gives Alt+Space to Command Palette on Remove' {
+            Mock Get-UserChoice { 'Remove' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            Should -Invoke Remove-Keypirinha -Times 1 -Exactly
+            Should -Invoke Set-CommandPaletteHotkey -Times 1 -Exactly -ParameterFilter { $Hotkey -eq 'Alt+Space' }
+            Should -Invoke Set-KeypirinhaHotkey -Times 0 -Exactly
+            Should -Invoke Get-UserChoice -Times 1 -Exactly
+        }
+
+        It 'on Keep gives Alt+Space to <Winner> and Win+Alt+Space to the other' -ForEach @(
+            @{ Winner = 'Command Palette'; Cp = 'Alt+Space'; Kp = 'Win+Alt+Space' }
+            @{ Winner = 'Keypirinha'; Cp = 'Win+Alt+Space'; Kp = 'Alt+Space' }
+        ) {
+            $winner = $Winner
+            Mock Get-UserChoice { 'Keep' } -ParameterFilter { $options -contains 'Remove' }
+            Mock Get-UserChoice { $winner }.GetNewClosure() -ParameterFilter { $options -contains 'Keypirinha' }
+
+            Invoke-LauncherMigration -KeypirinhaRoot $script:kpRoot
+
+            $cp = $Cp; $kp = $Kp
+            Should -Invoke Set-CommandPaletteHotkey -Times 1 -Exactly -ParameterFilter { $Hotkey -eq $cp }
+            Should -Invoke Set-KeypirinhaHotkey -Times 1 -Exactly -ParameterFilter {
+                $Hotkey -eq $kp -and $IniPath -like '*keypirinha?current?portable?Profile?User?Keypirinha.ini'
+            }
+            Should -Invoke Remove-Keypirinha -Times 0 -Exactly
+            Should -Invoke Get-UserChoice -Times 1 -Exactly -ParameterFilter {
+                $options -contains 'Keypirinha' -and $defaultOption -eq 'Command Palette'
+            }
+        }
+    }
+}
+
 Describe 'Invoke-Install' {
     BeforeAll {
         . $script:installScript -InPlace
@@ -614,7 +1055,7 @@ Describe 'Invoke-Install' {
         $Env:USERPROFILE = Join-Path $TestDrive 'home'
         $script:calls = [System.Collections.Generic.List[string]]::new()
         foreach ($step in 'Install-Scoop', 'Install-ScoopDependency', 'Install-Git', 'Install-MandatoryToolset',
-            'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'Set-CommandPaletteHotkey',
+            'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'Invoke-LauncherMigration',
             'Set-ShortcutsExtensionPattern', 'Start-Launcher') {
             $name = $step
             $calls = $script:calls
@@ -643,7 +1084,7 @@ Describe 'Invoke-Install' {
             $script:calls | Should -Be @(
                 'Install-Scoop', 'Install-ScoopDependency', 'Install-Git', 'Install-MandatoryToolset',
                 'Install-PwshSpectreDependency', 'Install-OptionalToolset', 'New-Directory',
-                'New-StartupShortcut', 'Set-CommandPaletteHotkey', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
+                'New-StartupShortcut', 'Invoke-LauncherMigration', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
         }
 
         It 'creates the private shortcuts directory' {
@@ -678,10 +1119,34 @@ Describe 'Invoke-Install' {
             Should -Invoke New-StartupShortcut -Times 0 -Exactly
         }
 
-        It 'still configures the hotkey and the folders and starts the launcher last' {
+        It 'restarts the launcher when <Changed> changed' -ForEach @(
+            @{ Changed = 'the hotkey'; Hotkey = $true; Folders = $false }
+            @{ Changed = 'the folders'; Hotkey = $false; Folders = $true }
+        ) {
+            $h = $Hotkey; $f = $Folders
+            Mock Invoke-LauncherMigration { $h }.GetNewClosure()
+            Mock Set-ShortcutsExtensionPattern { $f }.GetNewClosure()
+            Mock Start-Launcher {}
+
             Invoke-Install -ShortcutsDir 'C:\sc'
 
-            $script:calls[-3..-1] | Should -Be @('Set-CommandPaletteHotkey', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
+            Should -Invoke Start-Launcher -Times 1 -Exactly -ParameterFilter { $Restart -eq $true }
+        }
+
+        It 'starts the launcher without a restart when nothing changed' {
+            Mock Invoke-LauncherMigration { $false }
+            Mock Set-ShortcutsExtensionPattern { $false }
+            Mock Start-Launcher {}
+
+            Invoke-Install -ShortcutsDir 'C:\sc'
+
+            Should -Invoke Start-Launcher -Times 1 -Exactly -ParameterFilter { -not $Restart }
+        }
+
+        It 'still settles the hotkeys and the folders and starts the launcher last' {
+            Invoke-Install -ShortcutsDir 'C:\sc'
+
+            $script:calls[-3..-1] | Should -Be @('Invoke-LauncherMigration', 'Set-ShortcutsExtensionPattern', 'Start-Launcher')
         }
     }
 }

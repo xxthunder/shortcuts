@@ -6,7 +6,7 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         developer = person "Developer" "Works on a Windows machine and starts tools and links from the keyboard."
 
         shortcuts = softwareSystem "Shortcuts" "Installs a keyboard-driven toolset on Windows and manages WSL distributions for development." {
-            installer = container "Installer and updater" "Bootstraps Scoop and git, clones the repository, installs the mandatory and optional tools and PwshSpectreConsole, installs PowerToys and the Shortcuts extension, sets the Command Palette hotkey to Alt+Space and the extension's folders, starts PowerToys, creates the hotkeys startup shortcut. bin/install.ps1, bin/update.bat." "Windows PowerShell 5.1"
+            installer = container "Installer and updater" "Bootstraps Scoop and git, clones the repository, installs the mandatory and optional tools and PwshSpectreConsole, installs PowerToys and the Shortcuts extension, sets the Command Palette hotkey to Alt+Space, or to Win+Alt+Space when a kept Keypirinha has Alt+Space, removes an existing Keypirinha or splits the two hotkeys with it, sets the extension's folders, starts PowerToys or restarts it when a setting changed, creates the hotkeys startup shortcut. bin/install.ps1, bin/update.bat." "Windows PowerShell 5.1"
             launcherCatalog = container "Launcher catalog" "Internet shortcuts to web apps and tools, listed in Command Palette by the Shortcuts extension. links/*.url." "Internet shortcut files" "Data store"
             helperCommands = container "Helper commands" "Small commands launched by name: rdp.cmd opens a Remote Desktop session, getUserInfo.ps1 shows a domain user's details. bin/." "cmd, PowerShell"
             hotkeys = container "Hotkeys" "Global hotkeys, started at login through a startup shortcut. tools/AutoHotKey." "AutoHotkey script"
@@ -52,6 +52,7 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         }
 
         commandPalette = softwareSystem "PowerToys Command Palette" "Keyboard launcher on Alt+Space; installed with PowerToys, hotkey set by the installer." "External"
+        keypirinha = softwareSystem "Keypirinha" "The launcher before Command Palette (ADR-0009); no longer installed, and an existing one is removed or kept on the other hotkey by the installer." "External"
         shortcutsExtension = softwareSystem "Shortcuts for Command Palette" "Command Palette extension that lists the files of the shortcuts folders in the main search; the Store-signed package of its GitHub release, installed through scoop (CmdPal.Extension.Shortcuts)." "External"
         scoop = softwareSystem "Scoop" "Command-line installer for Windows with its buckets." "External"
         github = softwareSystem "GitHub" "Hosts the shortcuts repository." "External"
@@ -65,7 +66,7 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         claudeInstall = softwareSystem "Claude Code installer script" "Native installer at claude.ai." "External"
         structurizrLocal = softwareSystem "Structurizr local" "The structurizr/structurizr container image, run with docker or podman." "External"
 
-        developer -> commandPalette "Launches apps by name"
+        developer -> commandPalette "Launches apps, tools and links by name"
         developer -> hotkeys "Presses global hotkeys"
         developer -> installer "Installs and updates Shortcuts"
         developer -> menu "Runs commands or uses the menu"
@@ -78,6 +79,13 @@ workspace "Shortcuts" "Keyboard-driven launcher and automation toolkit for Windo
         installer -> shortcutsExtension "Installs it through scoop and sets its folders"
         commandPalette -> shortcutsExtension "Loads it as an extension"
         shortcutsExtension -> launcherCatalog "Lists the files of shortcuts and shortcuts_private"
+        shortcutsExtension -> helperCommands "Launches"
+        shortcutsExtension -> wslManager "Launches wsl-manager.bat"
+        shortcutsExtension -> scoopHelper "Launches update-scoop.bat"
+        shortcutsExtension -> proxyTools "Launches px-proxy.bat"
+        shortcutsExtension -> installer "Launches update.bat"
+        shortcutsExtension -> architectureViewer "Launches structurizr-local.bat"
+        installer -> keypirinha "Removes it, or splits Alt+Space and Win+Alt+Space with it"
         installer -> hotkeys "Creates the startup shortcut"
         scoopHelper -> scoop "Updates apps and buckets"
         npmInstaller -> scoop "Installs Node.js"

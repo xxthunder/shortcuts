@@ -12,8 +12,8 @@
 
     Local mode (.\install.ps1 -InPlace):
         Sources lib utilities, installs Scoop dependencies, mandatory and optional
-        tools, sets the Command Palette hotkey to Alt+Space and the folders of the
-        Shortcuts extension, and starts PowerToys.
+        tools, removes an existing Keypirinha or splits Alt+Space and Win+Alt+Space
+        with it, sets the folders of the Shortcuts extension, and starts PowerToys.
 
     Can be dot-sourced (. .\install.ps1) to expose functions without running main logic.
 
@@ -176,6 +176,20 @@ else {
 
     #region Exposed Functions
 
+    # Process names, each list stated once for every function that looks for them. Command
+    # Palette and the extension run on their own, and the extension reads its folders only
+    # when it starts, so a restart stops all three (as uat.ps1 of CmdPal.Extension.Shortcuts does)
+    $script:PowerToysProcessName = @('PowerToys', 'Microsoft.CmdPal.UI', 'CmdPal.Extension.Shortcuts')
+    $script:KeypirinhaProcessName = @('keypirinha', 'keypirinha-x64', 'keypirinha-x86')
+
+    function Get-CommandPaletteSettingsPath {
+        <#
+        .SYNOPSIS
+            Returns the path of Command Palette's settings.json in its package folder.
+        #>
+        Join-Path $Env:LOCALAPPDATA 'Packages\Microsoft.CommandPalette_8wekyb3d8bbwe\LocalState\settings.json'
+    }
+
     function Install-Scoop {
         <#
         .SYNOPSIS
@@ -235,18 +249,66 @@ else {
     function Start-Launcher {
         <#
         .SYNOPSIS
-            Starts PowerToys (Command Palette). Skipped in CI, where
-            headless runners cannot launch GUI apps.
+            Starts PowerToys (Command Palette), or restarts it with -Restart. Skipped in CI,
+            where headless runners cannot launch GUI apps.
+        .DESCRIPTION
+            A running PowerToys is left alone unless -Restart is given; then PowerToys,
+            Command Palette and the Shortcuts extension are stopped and PowerToys is started
+            again, so Command Palette reads a changed hotkey and the extension its changed
+            folders.
         #>
         [CmdletBinding(SupportsShouldProcess)]
-        param()
+        param(
+            [switch]$Restart
+        )
 
         if (Test-RunningInCIorTestEnvironment) {
             return
         }
-        if ($PSCmdlet.ShouldProcess('PowerToys', 'Start')) {
-            Start-Process -FilePath (Join-Path $Env:USERPROFILE 'scoop\apps\powertoys\current\PowerToys.exe')
+        $running = @(Get-Process -Name $script:PowerToysProcessName -ErrorAction SilentlyContinue | Where-Object { $_ })
+        if ($running.Count -gt 0) {
+            if (-not $Restart) {
+                return
+            }
+            if (-not $PSCmdlet.ShouldProcess('PowerToys', 'Restart')) {
+                return
+            }
+            Write-Status "Restarting PowerToys so Command Palette picks up its new settings..."
+            try {
+                $running | Stop-Process -Force -ErrorAction Stop
+            }
+            catch {
+                Write-Warning "PowerToys could not be stopped ($($_.Exception.Message)); restart PowerToys by hand (tray icon, Exit, then start PowerToys) so Command Palette picks up its new settings."
+                return
+            }
+            $running | Wait-Process -Timeout 10 -ErrorAction SilentlyContinue
         }
+        elseif (-not $PSCmdlet.ShouldProcess('PowerToys', 'Start')) {
+            return
+        }
+        Start-Process -FilePath (Join-Path $Env:USERPROFILE 'scoop\apps\powertoys\current\PowerToys.exe')
+    }
+
+    function ConvertTo-SortedJson {
+        <#
+        .SYNOPSIS
+            Writes a settings value as compact JSON with the keys of an object sorted, so two
+            values compare equal whatever order their keys were written in.
+        #>
+        param(
+            [Parameter(Position = 0)]
+            [AllowNull()]
+            [object]$Value
+        )
+
+        if ($Value -is [System.Management.Automation.PSCustomObject]) {
+            $sorted = [ordered]@{}
+            foreach ($p in ($Value.PSObject.Properties | Sort-Object Name)) {
+                $sorted[$p.Name] = $p.Value
+            }
+            return ConvertTo-Json ([pscustomobject]$sorted) -Depth 10 -Compress
+        }
+        return ConvertTo-Json $Value -Depth 10 -Compress
     }
 
     function Set-JsonSetting {
@@ -256,7 +318,9 @@ else {
         .DESCRIPTION
             Creates the file and its directory when there is none; an empty file counts as
             none. A file that is not a JSON object is left unchanged, with a warning. Writes
-            UTF-8 without a byte order mark.
+            UTF-8 without a byte order mark, and only when the value changes.
+        .OUTPUTS
+            $true when the file was written with a new value, else $false.
         #>
         [CmdletBinding(SupportsShouldProcess)]
         param(
@@ -270,7 +334,7 @@ else {
         )
 
         if (-not $PSCmdlet.ShouldProcess($Path, $Action)) {
-            return
+            return $false
         }
         $settings = $null
         if (Test-Path $Path) {
@@ -284,7 +348,7 @@ else {
                 }
                 if ($settings -isnot [System.Management.Automation.PSCustomObject]) {
                     Write-Warning "Settings '$Path' are not a JSON object; $Name left unchanged."
-                    return
+                    return $false
                 }
             }
         }
@@ -294,26 +358,263 @@ else {
         if ($null -eq $settings) {
             $settings = [pscustomobject]@{}
         }
+        $old = $settings.PSObject.Properties[$Name]
+        if ($old -and (ConvertTo-SortedJson $old.Value) -eq (ConvertTo-SortedJson $Value)) {
+            return $false
+        }
         $settings | Add-Member -NotePropertyName $Name -NotePropertyValue $Value -Force
         $json = $settings | ConvertTo-Json -Depth 10
         [System.IO.File]::WriteAllText($Path, $json, (New-Object System.Text.UTF8Encoding $false))
+        return $true
     }
 
     function Set-CommandPaletteHotkey {
         <#
         .SYNOPSIS
-            Sets Command Palette's activation shortcut to Alt+Space.
+            Sets Command Palette's activation shortcut to Alt+Space or Win+Alt+Space.
         .DESCRIPTION
             Merges the top-level key Hotkey into Command Palette's settings.json and keeps
             every other setting. A running Command Palette picks it up after a restart.
+        .OUTPUTS
+            $true when the hotkey changed, else $false.
         #>
         [CmdletBinding(SupportsShouldProcess)]
         param(
-            [string]$SettingsPath = (Join-Path $Env:LOCALAPPDATA 'Packages\Microsoft.CommandPalette_8wekyb3d8bbwe\LocalState\settings.json')
+            [ValidateSet('Alt+Space', 'Win+Alt+Space')]
+            [string]$Hotkey = 'Alt+Space',
+            [string]$SettingsPath = (Get-CommandPaletteSettingsPath)
         )
 
-        $hotkey = [pscustomobject]@{ win = $false; ctrl = $false; alt = $true; shift = $false; code = 32; key = '' }
-        Set-JsonSetting -Path $SettingsPath -Name 'Hotkey' -Value $hotkey -Action 'Set Command Palette hotkey to Alt+Space'
+        $value = [pscustomobject]@{ win = ($Hotkey -eq 'Win+Alt+Space'); ctrl = $false; alt = $true; shift = $false; code = 32; key = '' }
+        Set-JsonSetting -Path $SettingsPath -Name 'Hotkey' -Value $value -Action "Set Command Palette hotkey to $Hotkey"
+    }
+
+    function Get-CommandPaletteHotkey {
+        <#
+        .SYNOPSIS
+            Reads Command Palette's activation shortcut: Alt+Space, Win+Alt+Space, Other,
+            or nothing when settings.json sets none. A Hotkey that is not a complete object
+            reads as Other.
+        #>
+        param(
+            [string]$SettingsPath = (Get-CommandPaletteSettingsPath)
+        )
+
+        if (-not (Test-Path $SettingsPath)) {
+            return $null
+        }
+        try {
+            $settings = Get-Content $SettingsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+        }
+        catch {
+            return $null
+        }
+        if ($settings -isnot [System.Management.Automation.PSCustomObject] -or -not $settings.PSObject.Properties['Hotkey']) {
+            return $null
+        }
+        $h = $settings.Hotkey
+        if ($h -isnot [System.Management.Automation.PSCustomObject]) {
+            return 'Other'
+        }
+        foreach ($key in 'win', 'ctrl', 'alt', 'shift', 'code') {
+            if (-not $h.PSObject.Properties[$key]) {
+                return 'Other'
+            }
+        }
+        if ($h.alt -and -not $h.ctrl -and -not $h.shift -and $h.code -eq 32) {
+            if ($h.win) { return 'Win+Alt+Space' }
+            return 'Alt+Space'
+        }
+        return 'Other'
+    }
+
+    function ConvertTo-CanonicalHotkey {
+        <#
+        .SYNOPSIS
+            Writes a Keypirinha hotkey such as "alt + win + space" as Win+Alt+Space:
+            modifiers in the order Win, Ctrl, Alt, Shift, then the key. A hotkey with
+            another modifier comes back as given, trimmed, so it never matches a known key.
+        #>
+        param(
+            [Parameter(Position = 0)]
+            [AllowEmptyString()]
+            [string]$Text
+        )
+
+        $parts = @($Text -split '\+' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+        if ($parts.Count -eq 0) {
+            return $null
+        }
+        $order = @('Win', 'Ctrl', 'Alt', 'Shift')
+        $given = if ($parts.Count -gt 1) { $parts[0..($parts.Count - 2)] } else { @() }
+        foreach ($m in $given) {
+            if ($order -notcontains $m) {
+                return $Text.Trim()
+            }
+        }
+        $modifiers = foreach ($m in $order) { if ($given -contains $m) { $m } }
+        $key = $parts[-1]
+        $key = $key.Substring(0, 1).ToUpper() + $key.Substring(1).ToLower()
+        return (@($modifiers) + $key) -join '+'
+    }
+
+    function Get-KeypirinhaHotkey {
+        <#
+        .SYNOPSIS
+            Reads hotkey_run of the [app] section of Keypirinha's user Keypirinha.ini, in
+            canonical form; nothing when the file does not set it.
+        #>
+        param(
+            [Parameter(Mandatory = $true)]
+            [string]$IniPath
+        )
+
+        if (-not (Test-Path $IniPath)) {
+            return $null
+        }
+        $section = ''
+        foreach ($line in Get-Content $IniPath -Encoding UTF8) {
+            if ($line -match '^\s*\[(.+)\]\s*$') {
+                $section = $Matches[1].Trim()
+            }
+            elseif ($section -eq 'app' -and $line -match '^\s*hotkey_run\s*=(.*)$') {
+                return ConvertTo-CanonicalHotkey $Matches[1]
+            }
+        }
+        return $null
+    }
+
+    function Set-KeypirinhaHotkey {
+        <#
+        .SYNOPSIS
+            Sets hotkey_run in the [app] section of Keypirinha's user Keypirinha.ini and
+            keeps every other line, the file's line endings and its byte order mark. A
+            running Keypirinha applies it at once.
+        #>
+        [CmdletBinding(SupportsShouldProcess)]
+        param(
+            [Parameter(Mandatory = $true)]
+            [ValidateSet('Alt+Space', 'Win+Alt+Space')]
+            [string]$Hotkey,
+            [Parameter(Mandatory = $true)]
+            [string]$IniPath
+        )
+
+        if (-not $PSCmdlet.ShouldProcess($IniPath, "Set Keypirinha hotkey to $Hotkey")) {
+            return
+        }
+        $entry = "hotkey_run = $Hotkey"
+        $lines = [System.Collections.Generic.List[string]]::new()
+        $newline = "`r`n"
+        $bom = $false
+        if (Test-Path $IniPath) {
+            $bytes = [System.IO.File]::ReadAllBytes($IniPath)
+            $bom = $bytes.Length -ge 3 -and $bytes[0] -eq 0xEF -and $bytes[1] -eq 0xBB -and $bytes[2] -eq 0xBF
+            $text = [System.IO.File]::ReadAllText($IniPath)
+            if ($text -notmatch "`r`n" -and $text -match "`n") {
+                $newline = "`n"
+            }
+            $lines.AddRange([string[]]($text -split "`r?`n"))
+            if ($lines.Count -gt 0 -and $lines[$lines.Count - 1] -eq '') {
+                $lines.RemoveAt($lines.Count - 1)
+            }
+        }
+        else {
+            New-Item -ItemType Directory -Path (Split-Path $IniPath -Parent) -Force | Out-Null
+        }
+
+        $section = ''
+        $appHeader = -1
+        $done = $false
+        for ($i = 0; $i -lt $lines.Count; $i++) {
+            if ($lines[$i] -match '^\s*\[(.+)\]\s*$') {
+                $section = $Matches[1].Trim()
+                if ($section -eq 'app' -and $appHeader -lt 0) { $appHeader = $i }
+            }
+            elseif ($section -eq 'app' -and $lines[$i] -match '^\s*hotkey_run\s*=') {
+                $lines[$i] = $entry
+                $done = $true
+                break
+            }
+        }
+        if (-not $done) {
+            if ($appHeader -ge 0) {
+                $lines.Insert($appHeader + 1, $entry)
+            }
+            else {
+                $lines.InsertRange(0, [string[]]@('[app]', $entry, ''))
+            }
+        }
+        [System.IO.File]::WriteAllText($IniPath, (($lines -join $newline) + $newline), (New-Object System.Text.UTF8Encoding $bom))
+    }
+
+    function Remove-Keypirinha {
+        <#
+        .SYNOPSIS
+            Stops Keypirinha, uninstalls it through scoop and removes its autostart entry.
+        .DESCRIPTION
+            scoop uninstall runs without -p, so the persisted portable profile stays and
+            scoop install keypirinha brings Keypirinha back as it was.
+        #>
+        [CmdletBinding(SupportsShouldProcess)]
+        param()
+
+        if (-not $PSCmdlet.ShouldProcess('Keypirinha', 'Stop, uninstall and remove its autostart entry')) {
+            return
+        }
+        Get-Process -Name $script:KeypirinhaProcessName -ErrorAction SilentlyContinue | Stop-Process -Force
+        Write-Status "Uninstalling Keypirinha..."
+        Invoke-CommandLine -CommandLine 'scoop uninstall keypirinha' -StopAtError $true
+        Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'Keypirinha' -ErrorAction SilentlyContinue
+        Write-Success "Keypirinha removed; its profile stays in scoop's persist folder"
+    }
+
+    function Invoke-LauncherMigration {
+        <#
+        .SYNOPSIS
+            Settles the hotkeys of Command Palette and an existing Keypirinha.
+        .DESCRIPTION
+            Without Keypirinha, Command Palette gets Alt+Space. With Keypirinha, it asks
+            whether to remove it (the default) or keep it; kept, it asks which launcher
+            gets Alt+Space, and the other one gets Win+Alt+Space. When the two are already
+            split between Alt+Space and Win+Alt+Space, it asks nothing and changes no key.
+            Keypirinha counts as installed when scoop's current folder of it exists. In CI the
+            first question answers Keep, so CI uninstalls nothing.
+        .OUTPUTS
+            $true when Command Palette's hotkey changed, else $false.
+        #>
+        param(
+            [string]$KeypirinhaRoot = (Join-Path $Env:USERPROFILE 'scoop\apps\keypirinha')
+        )
+
+        if (-not (Test-Path (Join-Path $KeypirinhaRoot 'current'))) {
+            return [bool](Set-CommandPaletteHotkey -Hotkey 'Alt+Space')
+        }
+
+        $iniPath = Join-Path $KeypirinhaRoot 'current\portable\Profile\User\Keypirinha.ini'
+        $split = @((Get-CommandPaletteHotkey), (Get-KeypirinhaHotkey -IniPath $iniPath)) -join '|'
+        if ($split -in @('Alt+Space|Win+Alt+Space', 'Win+Alt+Space|Alt+Space')) {
+            Write-Status "Command Palette and Keypirinha already split Alt+Space and Win+Alt+Space; hotkeys unchanged"
+            return $false
+        }
+
+        $running = if (Get-Process -Name $script:KeypirinhaProcessName -ErrorAction SilentlyContinue) { 'running' } else { 'not running' }
+        $action = Get-UserChoice -message "Keypirinha found ($running). Command Palette replaces it:" -options @('Remove', 'Keep') -defaultOption 'Remove' -valueForCi 'Keep'
+        if ($action -eq 'Remove') {
+            Remove-Keypirinha | Out-Null
+            return [bool](Set-CommandPaletteHotkey -Hotkey 'Alt+Space')
+        }
+
+        $winner = Get-UserChoice -message "Which launcher gets Alt+Space? The other one gets Win+Alt+Space." -options @('Command Palette', 'Keypirinha') -defaultOption 'Command Palette'
+        if ($winner -eq 'Keypirinha') {
+            $changed = [bool](Set-CommandPaletteHotkey -Hotkey 'Win+Alt+Space')
+            Set-KeypirinhaHotkey -Hotkey 'Alt+Space' -IniPath $iniPath | Out-Null
+        }
+        else {
+            $changed = [bool](Set-CommandPaletteHotkey -Hotkey 'Alt+Space')
+            Set-KeypirinhaHotkey -Hotkey 'Win+Alt+Space' -IniPath $iniPath | Out-Null
+        }
+        return $changed
     }
 
     function Set-ShortcutsExtensionPattern {
@@ -325,6 +626,8 @@ else {
             extension's Store package and keeps every other setting. The value holds one
             pattern per line; the extension expands %USERPROFILE% itself. A running Command
             Palette picks it up after a restart.
+        .OUTPUTS
+            $true when the folders changed, else $false.
         #>
         [CmdletBinding(SupportsShouldProcess)]
         param(
@@ -360,11 +663,11 @@ else {
             New-StartupShortcut -name "shortcuts_hotkeys" -path "$ShortcutsDir\tools\AutoHotKey\hotkeys.cmd"
         }
 
-        Set-CommandPaletteHotkey
-        Set-ShortcutsExtensionPattern
+        $hotkeyChanged = [bool](Invoke-LauncherMigration)
+        $foldersChanged = [bool](Set-ShortcutsExtensionPattern)
 
-        # Start PowerToys (skipped in CI)
-        Start-Launcher
+        # Start PowerToys, or restart it so Command Palette reads what changed (skipped in CI)
+        Start-Launcher -Restart:($hotkeyChanged -or $foldersChanged)
     }
 
     function Install-OptionalToolset {
