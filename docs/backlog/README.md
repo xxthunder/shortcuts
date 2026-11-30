@@ -10,6 +10,7 @@
 ## Table of Contents
 
 ### Open
+- [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)
 - [SC-095 — setup-dev-stack polish from the SC-066a review](sc-095.md)
 - [SC-094 — The gate as a script in the repository](sc-094.md)
