@@ -10,7 +10,6 @@
 ## Table of Contents
 
 ### Open
-- [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)
 - [SC-095 — setup-dev-stack polish from the SC-066a review](sc-095.md)
 - [SC-094 — The gate as a script in the repository](sc-094.md)
@@ -44,6 +43,7 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
+- [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
