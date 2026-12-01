@@ -4,6 +4,13 @@
 # Installs or removes the corporate root CA certificates that wsl-manager manages
 # Target: /usr/local/share/ca-certificates/wsl-manager-<thumbprint>.crt, then update-ca-certificates
 # Also: /etc/containers/containers.conf.d/wsl-manager-ca.conf, which gives every Podman container the bundle
+# A CA with Basic Constraints CA:TRUE that is not critical fails OpenSSL's strict check (X509_STRICT, on by
+# default since Python 3.13), as the CA of a TLS-inspecting proxy often does. For such a CA the target holds a
+# patched copy instead of the original: the same subject, public key and Subject Key Identifier, with Basic
+# Constraints critical. The copy's self-signature is not valid; TLS clients do not check the signature of a
+# trust anchor. The original stays, with a warning on stderr, when the copy would widen the CA's trust (name
+# constraints, extended key usage, certificate policies, policy constraints, inhibitAnyPolicy, a keyUsage
+# without keyCertSign), when its key is neither RSA nor EC, or when less than one whole day is left (SC-066a).
 # Install adds the given certificates and keeps the other managed ones. Every run deletes managed
 # certificates that have expired. --remove deletes all managed ones.
 # Files not named wsl-manager-*.crt are never touched.
@@ -147,21 +154,175 @@ EOF
     log_info "Podman CA drop-in written: $PODMAN_CA_DROPIN"
 }
 
+# The subject in one line, UTF-8; read from -text, which prints it as "Subject: ..."
+subject_of() {
+    openssl x509 -noout -text -nameopt esc_2253,esc_ctrl,utf8,sep_comma_plus,sname -in "$1" |
+        sed -n 's/^[[:space:]]*Subject: //p'
+}
+
+# The Subject Key Identifier in hex with colons; empty when the certificate has none
+ski_of() {
+    openssl x509 -noout -ext subjectKeyIdentifier -in "$1" 2>/dev/null | sed -n '2s/^[[:space:]]*//p'
+}
+
+pubkey_of() {
+    openssl x509 -noout -pubkey -in "$1"
+}
+
+# The algorithm of the public key as OpenSSL names it: rsaEncryption, id-ecPublicKey, ...
+key_type_of() {
+    openssl x509 -noout -text -in "$1" | sed -n 's/^[[:space:]]*Public Key Algorithm: //p' | head -n 1
+}
+
+# Whole days until the certificate ends, rounded down: the copy must not outlive the original
+days_left() {
+    local end_date
+    end_date="$(openssl x509 -noout -enddate -in "$1" | sed 's/^notAfter=//')" || return 1
+    echo $(( ($(date -d "$end_date" +%s) - $(date +%s)) / 86400 ))
+}
+
+# Decides whether the CA in $1 gets a patched copy. Returns 0 for a copy. Returns 1 for the original;
+# then PATCH_REASON says why a non-critical CA stays unpatched, or is empty when no warning is due
+# (Basic Constraints already critical, or not a CA).
+patch_decision() {
+    local original="$1" constraints extension restrictions="" key_usage days
+    PATCH_REASON=""
+    constraints="$(openssl x509 -noout -ext basicConstraints -in "$original" 2>/dev/null)"
+    case "$constraints" in
+        *critical*) return 1 ;;
+        *CA:TRUE*) ;;
+        *) return 1 ;;
+    esac
+    # A copy would drop these constraints and widen the CA's trust, so the original stays
+    for extension in nameConstraints extendedKeyUsage policyConstraints certificatePolicies inhibitAnyPolicy; do
+        if [ -n "$(openssl x509 -noout -ext "$extension" -in "$original" 2>/dev/null)" ]; then
+            restrictions="${restrictions:+$restrictions, }$extension"
+        fi
+    done
+    # OpenSSL rejects an issuer whose keyUsage lacks keyCertSign; the copy would have it, so the original stays
+    key_usage="$(openssl x509 -noout -ext keyUsage -in "$original" 2>/dev/null)"
+    if [ -n "$key_usage" ] && [[ "$key_usage" != *"Certificate Sign"* ]]; then
+        restrictions="${restrictions:+$restrictions, }Key Usage without keyCertSign"
+    fi
+    if [ -n "$restrictions" ]; then
+        PATCH_REASON="restrictions a copy would drop ($restrictions)"
+        return 1
+    fi
+    case "$(key_type_of "$original")" in
+        rsaEncryption|id-ecPublicKey) ;;
+        *)
+            PATCH_REASON="a key type other than RSA or EC"
+            return 1
+            ;;
+    esac
+    days="$(days_left "$original")" || days=0
+    if ! [ "$days" -gt 0 ]; then
+        PATCH_REASON="less than one whole day left"
+        return 1
+    fi
+    return 0
+}
+
+# True when $1 already holds a patched copy of $2: the same subject and public key, Basic Constraints critical
+is_patched_copy() {
+    local existing="$1" original="$2"
+    [ -f "$existing" ] || return 1
+    [ "$(subject_of "$existing" 2>/dev/null)" = "$(subject_of "$original")" ] || return 1
+    [ "$(pubkey_of "$existing" 2>/dev/null)" = "$(pubkey_of "$original")" ] || return 1
+    [[ "$(openssl x509 -noout -ext basicConstraints -in "$existing" 2>/dev/null)" == *critical* ]]
+}
+
+# Writes the copy of certificate $1 with critical Basic Constraints to $2: the original signed again with a
+# throwaway key, its public key kept, its extensions replaced. Returns 1, with PATCH_REASON set, on failure.
+build_copy() {
+    local original="$1" copy="$2" constraints pathlen ski days
+    constraints="$(openssl x509 -noout -ext basicConstraints -in "$original")"
+    pathlen="$(printf '%s\n' "$constraints" | sed -n 's/.*pathlen:\([0-9]*\).*/\1/p')"
+    ski="$(ski_of "$original")"
+    days="$(days_left "$original")" || days=0
+    {
+        echo "basicConstraints=critical,CA:TRUE${pathlen:+,pathlen:$pathlen}"
+        echo "keyUsage=critical,keyCertSign,cRLSign"
+        echo "subjectKeyIdentifier=${ski:-hash}"
+        # OpenSSL adds an Authority Key Identifier of the throwaway key by default. It would differ from the
+        # Subject Key Identifier, so the copy would not count as self-signed and the chain would fail to verify.
+        echo "authorityKeyIdentifier=none"
+    } > "$WORK_DIR/ext.cnf"
+    pubkey_of "$original" > "$WORK_DIR/pub.pem" || {
+        PATCH_REASON="openssl failed to read the public key"
+        return 1
+    }
+    # The throwaway key has the type of the original's key. OpenSSL counts a certificate as self-signed only
+    # when its signature algorithm fits its own public key; an RSA CA signed with an EC key does not end a chain.
+    if [ "$(key_type_of "$original")" = rsaEncryption ]; then
+        openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "$WORK_DIR/key.pem" 2>/dev/null
+    else
+        openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$WORK_DIR/key.pem" 2>/dev/null
+    fi || {
+        PATCH_REASON="openssl failed to generate the throwaway key"
+        return 1
+    }
+    # OpenSSL warns that the signature key and the public key do not match: that is the point of the copy
+    if ! openssl x509 -in "$original" -key "$WORK_DIR/key.pem" -force_pubkey "$WORK_DIR/pub.pem" -clrext \
+        -extfile "$WORK_DIR/ext.cnf" -days "$days" -out "$copy" 2>/dev/null; then
+        PATCH_REASON="openssl failed to build the copy"
+        return 1
+    fi
+    if [ "$(subject_of "$copy")" != "$(subject_of "$original")" ]; then
+        PATCH_REASON="the subject of the copy differs from the original"
+        return 1
+    fi
+    if [ "$(ski_of "$copy")" != "$ski" ] && [ -n "$ski" ]; then
+        PATCH_REASON="the Subject Key Identifier of the copy differs from the original"
+        return 1
+    fi
+    # The copy must end a chain on its own under the strict check, as the trust anchor it replaces
+    if ! openssl verify -x509_strict -no-CApath -CAfile "$copy" "$copy" >/dev/null 2>&1; then
+        PATCH_REASON="the copy fails openssl verify -x509_strict as its own trust anchor"
+        return 1
+    fi
+}
+
+warn_not_patched() {
+    local thumbprint="$1" reason="$2"
+    echo -e "\033[0;33m[WARNING] CA ${thumbprint}: ${reason}: not patched, so tools with OpenSSL's strict check (Python 3.13+) reject it\033[0m" >&2
+}
+
+# Writes $2 to the managed file $1, unless it already holds the same content
+write_managed() {
+    local file="$1" source="$2"
+    if [ -f "$file" ] && cmp -s "$file" "$source"; then
+        log_info "Unchanged: $file"
+        return 0
+    fi
+    $SUDO install -m 644 "$source" "$file" || return 1
+    log_info "Installed: $file"
+}
+
 install_certs() {
-    local entry thumbprint file pem
+    local entry thumbprint file original
     $SUDO mkdir -p "$CA_DIR" || return 1
     prune_expired || return 1
     for entry in "${CERTS[@]}"; do
         thumbprint="${entry%%:*}"
         file="$CA_DIR/${PREFIX}${thumbprint}.crt"
-        pem="$(pem_from_base64 "${entry#*:}")"
-        if [ -f "$file" ] && [ "$(cat "$file")" = "$pem" ]; then
-            log_info "Unchanged: $file"
-        else
-            printf '%s\n' "$pem" | $SUDO tee "$file" >/dev/null || return 1
-            $SUDO chmod 644 "$file" || return 1
-            log_info "Installed: $file"
+        original="$WORK_DIR/original.pem"
+        pem_from_base64 "${entry#*:}" > "$original" || return 1
+        if patch_decision "$original"; then
+            if is_patched_copy "$file" "$original"; then
+                log_info "Unchanged: $file"
+                INSTALLED+=("$file")
+                continue
+            fi
+            if build_copy "$original" "$WORK_DIR/copy.pem"; then
+                write_managed "$file" "$WORK_DIR/copy.pem" || return 1
+                INSTALLED+=("$file")
+                continue
+            fi
         fi
+        [ -z "$PATCH_REASON" ] || warn_not_patched "$thumbprint" "$PATCH_REASON"
+        write_managed "$file" "$original" || return 1
+        INSTALLED+=("$file")
     done
     run_update_ca || return 1
     write_podman_dropin || return 1
@@ -199,9 +360,13 @@ if [ "$REMOVE_MODE" = true ]; then
     exit 0
 fi
 
+WORK_DIR="$(mktemp -d)" || { log_error "mktemp failed"; exit 2; }
+trap 'rm -rf "$WORK_DIR"' EXIT
+INSTALLED=()
 install_certs || { log_error "Failed to install the CA certificates"; exit 2; }
-for entry in "${CERTS[@]}"; do
-    bundle_contains "${entry#*:}" || { log_error "Certificate ${entry%%:*} is missing from $BUNDLE"; exit 3; }
+# The bundle holds what the managed file holds: the patched copy or the original
+for file in "${INSTALLED[@]}"; do
+    bundle_contains "$(sed '/-----/d' "$file" | tr -d '\n')" || { log_error "Certificate $file is missing from $BUNDLE"; exit 3; }
 done
 [ -f "$PODMAN_CA_DROPIN" ] || { log_error "Podman CA drop-in is missing: $PODMAN_CA_DROPIN"; exit 3; }
 log_info "CA certificates installed: ${#CERTS[@]}"
