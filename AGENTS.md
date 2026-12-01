@@ -65,6 +65,21 @@ tools/wsl-manager/
 
 **A backlog item is the single canonical artifact for a unit of work, and it MUST exist before any design or implementation begins.** If work is requested for which no backlog item exists, create the item first.
 
+## Closed loop
+
+An item runs through the closed loop on this gate:
+
+- **Gate**: run these checks from the worktree, in this order:
+  1. `powershell.exe -NoProfile -File test\bin\smoke-ps51.ps1`
+  2. `pwsh.exe -File test\bin\testrunner.ps1 -Unit`
+  3. `uv run poe docs`
+  4. For each file the change adds or changes: `testrunner.ps1 -TestPath <path> -Coverage`. Every changed `.ps1` in its `coverage.xml` is at or above the base coverage that `codecov/patch` and `codecov/project` require (codecov defaults, no `codecov.yml`).
+  5. Integration tests (`testrunner.ps1 -TestPath <path> -Integration`) only for the files the change adds or changes, and only when they touch neither WSL nor the machine's own setup.
+- **Never the full runner locally.** The integration tests in `lib\wsl` run real `wsl` commands and shut WSL down, with the session in it. Those in `bin\install`, `lib\scoop` and `lib\utils` are not checked yet for changes to the Windows machine. CI runs the full suite and is the gate for them.
+- **Where the gate runs**: Windows pwsh and Windows PowerShell 5.1, on the worktree's path; `uv` in WSL.
+- **UAT runs on Windows**: in Windows PowerShell, from a copy of the branch on a Windows drive, for example `git archive <branch> | tar -x -C /mnt/c/<dir>`. Do not run it from a `\\wsl.localhost\...` path: wsl-manager converts only drive-letter paths for WSL and cannot run its scripts from there. Do not use the installed `%USERPROFILE%\shortcuts`.
+- **Rubric**: the general rubric of the closed loop and the Code Review Checklist below.
+
 ## Coding Guidelines
 
 - TDD
