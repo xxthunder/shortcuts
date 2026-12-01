@@ -19,6 +19,35 @@ AfterAll {
     Stop-SutIsolation
 }
 
+Describe 'Get-CoverageConfiguration' {
+    It 'Should measure coverage with the profiler, so hits after integration tests still count' {
+        # Arrange
+        $paths = @('C:\repo\lib\wsl\wsl-conf.ps1', 'C:\repo\lib\wsl\user.ps1')
+
+        # Act
+        $config = Get-CoverageConfiguration -Path $paths -OutputPath 'C:\repo\test\out\coverage.xml'
+
+        # Assert
+        $config.UseBreakpoints | Should -BeFalse
+    }
+
+    It 'Should write a JaCoCo report of the given source files to the given path' {
+        # Arrange
+        $paths = @('C:\repo\lib\wsl\wsl-conf.ps1')
+        $outputPath = 'C:\repo\test\out\coverage.xml'
+
+        # Act
+        $config = Get-CoverageConfiguration -Path $paths -OutputPath $outputPath
+
+        # Assert
+        $config.Enabled | Should -BeTrue
+        $config.Path | Should -Be $paths
+        $config.OutputFormat | Should -Be 'JaCoCo'
+        $config.OutputPath | Should -Be $outputPath
+        $config.OutputEncoding | Should -Be 'UTF8'
+    }
+}
+
 Describe 'ConvertTo-RelativeJUnitXml' {
     BeforeEach {
         $script:tempFile = Join-Path $TestDrive "junit.xml"

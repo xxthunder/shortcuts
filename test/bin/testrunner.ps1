@@ -170,6 +170,33 @@ function Get-CoverageSummary {
     }
 }
 
+function Get-CoverageConfiguration {
+    <#
+    .SYNOPSIS
+        Returns the CodeCoverage section of the Pester configuration.
+    .DESCRIPTION
+        Measures with the profiler, not with debugger breakpoints. With breakpoints, CI lost
+        the hits of the unit test files that run after the WSL integration tests, and Codecov
+        reported lines as missed that passing tests execute (SC-066a, PR #112).
+    #>
+    param(
+        [Parameter(Mandatory = $true)]
+        [string[]]$Path,
+
+        [Parameter(Mandatory = $true)]
+        [string]$OutputPath
+    )
+
+    return @{
+        Enabled        = $true
+        Path           = $Path
+        OutputFormat   = 'JaCoCo'
+        OutputPath     = $OutputPath
+        OutputEncoding = 'UTF8'
+        UseBreakpoints = $false
+    }
+}
+
 function ConvertTo-RelativeJUnitXml {
     <#
     .SYNOPSIS
@@ -415,13 +442,7 @@ if ($MyInvocation.InvocationName -ne '.') {
         # Add code coverage configuration if enabled
         if ($Coverage) {
             if ($coveragePaths.Count -gt 0) {
-                $pesterConfig['CodeCoverage'] = @{
-                    Enabled        = $true
-                    Path           = $coveragePaths
-                    OutputFormat   = 'JaCoCo'
-                    OutputPath     = $coverageXmlPath
-                    OutputEncoding = 'UTF8'
-                }
+                $pesterConfig['CodeCoverage'] = Get-CoverageConfiguration -Path $coveragePaths -OutputPath $coverageXmlPath
 
                 Write-Status "Code coverage enabled"
                 Write-Output "Coverage XML will be generated at: $coverageXmlPath"
