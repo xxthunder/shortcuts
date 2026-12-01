@@ -187,6 +187,7 @@ function Invoke-WslManager {
         [switch]$ClaudeCode
     )
 
+    Assert-WslDrivePath -Path $PSScriptRoot
     Assert-Wsl2Installed
 
     if ([string]::IsNullOrWhiteSpace($Command)) {

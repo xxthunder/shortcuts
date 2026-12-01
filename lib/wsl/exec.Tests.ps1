@@ -190,7 +190,44 @@ Describe "Invoke-WslDistroCommand" {
     }
 }
 
+Describe "Assert-WslDrivePath" {
+    It "Should accept the drive path '<Path>'" -ForEach @(
+        @{ Path = 'C:\repo\lib\wsl' }
+        @{ Path = 'd:\x' }
+    ) {
+        { Assert-WslDrivePath -Path $Path } | Should -Not -Throw
+    }
+
+    It "Should throw for the path '<Path>' and name the path" -ForEach @(
+        @{ Path = '\\wsl.localhost\deb-dev\home\u\repo\lib\wsl' }
+        @{ Path = '\\wsl$\deb-dev\repo' }
+        @{ Path = '\\server\share\repo' }
+    ) {
+        $thrown = $null
+        try { Assert-WslDrivePath -Path $Path } catch { $thrown = $_.Exception.Message }
+
+        $thrown | Should -BeLike "*Windows drive*"
+        $thrown.Contains("'$Path'") | Should -BeTrue
+    }
+}
+
 Describe "Invoke-WslDistroScript" {
+    Context "UNC script path (SC-066a)" {
+        It "Should throw the Windows drive message and run no command for '<Path>'" -ForEach @(
+            @{ Path = '\\wsl.localhost\deb-dev\home\u\repo\script.sh' }
+            @{ Path = '\\server\share\script.sh' }
+        ) {
+            Mock Test-Path { $true }
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-CommandLine { $global:LASTEXITCODE = 0; "" }
+
+            { Invoke-WslDistroScript -ScriptPath $Path -DistroName "Debian" } |
+                Should -Throw "*Windows drive*"
+
+            Should -Invoke Invoke-CommandLine -Times 0 -Exactly
+        }
+    }
+
     Context "Path Validation" {
         It "Should throw if script doesn't exist" {
             Mock Test-Path { $false }

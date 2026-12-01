@@ -38,6 +38,13 @@ BeforeAll {
 
     # Every drawn distribution table reads the WSL version for its title (SC-068).
     Mock Get-WslPlatformVersion { "3.0.1.0" }
+
+    # The tests run from a \\wsl.localhost path, which Assert-WslDrivePath rejects (SC-066a).
+    # The stub gives Pester the command name; the mock lets every test run from any path.
+    if (-not (Get-Command Assert-WslDrivePath -ErrorAction SilentlyContinue)) {
+        function Assert-WslDrivePath { param($Path) $null = $Path }
+    }
+    Mock Assert-WslDrivePath { }
 }
 
 AfterAll {
@@ -411,6 +418,35 @@ Describe "Start-InteractiveMode" {
 Describe "Invoke-WslManager" {
     BeforeEach {
         Mock Assert-Wsl2Installed { }
+    }
+
+    Context "When the library runs from a path WSL cannot map (SC-066a)" {
+        It "Should check its library folder with Assert-WslDrivePath" {
+            Mock Invoke-UpdateWsl {}
+
+            Invoke-WslManager -Command "update-wsl"
+
+            Should -Invoke Assert-WslDrivePath -Times 1 -Exactly -ParameterFilter { $Path -eq $PSScriptRoot }
+        }
+
+        It "Should stop before it checks WSL or dispatches a command when the check throws" {
+            Mock Assert-WslDrivePath { throw "wsl-manager must run from a Windows drive" }
+            Mock Invoke-UpdateWsl {}
+
+            { Invoke-WslManager -Command "update-wsl" } | Should -Throw "*Windows drive*"
+
+            Should -Invoke Assert-Wsl2Installed -Times 0 -Exactly
+            Should -Invoke Invoke-UpdateWsl -Times 0 -Exactly
+        }
+
+        It "Should stop before interactive mode starts when the check throws" {
+            Mock Assert-WslDrivePath { throw "wsl-manager must run from a Windows drive" }
+            Mock Start-InteractiveMode {}
+
+            { Invoke-WslManager } | Should -Throw "*Windows drive*"
+
+            Should -Invoke Start-InteractiveMode -Times 0 -Exactly
+        }
     }
 
     Context "When WSL 2 is not available" {
