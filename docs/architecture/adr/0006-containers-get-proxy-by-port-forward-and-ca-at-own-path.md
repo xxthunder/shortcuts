@@ -7,7 +7,7 @@
 
 **Status**: Accepted
 **Date**: 2026-11-04
-**Related**: [SC-079](../../backlog/sc-079.md)
+**Related**: [SC-079](../../backlog/sc-079.md), [SC-066a](../../backlog/sc-066a.md), [ADR 0012](0012-setup-ca-installs-a-patched-copy-of-a-ca-without-critical-basic-constraints.md)
 
 ## Context
 
@@ -19,8 +19,8 @@ The containers on the author's machine are DevPod workspaces, Molecule tests, th
 
 ## Decision
 
-- **Network**: containers keep their own network. When the proxy URL's host is a loopback address, `setup-proxy` writes a Podman drop-in that makes pasta forward the container's `127.0.0.1:<port>` to the distribution's loopback. The port comes from the proxy URL. With a proxy elsewhere, the drop-in is deleted. The proxy variables Podman already hands in then work unchanged.
-- **CA**: `setup-ca` writes a Podman drop-in that mounts the distribution's bundle read-only into every container at `/etc/wsl-manager/ca-certificates.crt`, a path of its own, and points `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and `PIP_CERT` at it.
+- **Network**: containers keep their own network. When the proxy URL's host is a loopback address, `setup-proxy` writes a Podman drop-in that makes pasta forward the container's `127.0.0.1:<port>` to the distribution's loopback. The port comes from the proxy URL. The same drop-in sets `default_rootless_network_cmd = "pasta"`, because Podman 4 (Ubuntu 24.04) uses slirp4netns by default and ignores the forward (SC-066a). With a proxy elsewhere, the drop-in is deleted. The proxy variables Podman already hands in then work unchanged.
+- **CA**: `setup-ca` writes a Podman drop-in that mounts the distribution's bundle (with the patched copy of [ADR 0012](0012-setup-ca-installs-a-patched-copy-of-a-ca-without-critical-basic-constraints.md) where a CA needs one) read-only into every container at `/etc/wsl-manager/ca-certificates.crt`, a path of its own, and points `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and `PIP_CERT` at it.
 - Each script owns its own drop-in file and deletes it on `--remove`, as [ADR 0002](0002-wsl-manager-changes-only-what-it-marked.md) asks. Every list in a drop-in adds to the user's own lists in `containers.conf` instead of replacing them. The file names and their exact content are in `lib/wsl/scripts/setup-proxy.sh` and `lib/wsl/scripts/setup-ca.sh`.
 
 ## Alternatives considered
