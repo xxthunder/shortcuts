@@ -60,6 +60,8 @@ WSL Manager is a PowerShell tool for managing Windows Subsystem for Linux (WSL) 
 
 Use arrow keys to navigate, Enter to select, and type to search.
 
+> **Run wsl-manager from a Windows drive.** wsl-manager hands its scripts to a distribution as `/mnt/<drive>/...` paths, and only a drive-letter path such as `C:\dev\shortcuts` converts to one. From a `\\wsl.localhost\...` path every command that runs a script would fail with exit code 127, so wsl-manager stops at the start with a message that names a Windows drive. Copy or clone the repository to a Windows drive and run it from there.
+
 **CLI**: Run commands directly:
 
 ```powershell
@@ -819,13 +821,40 @@ This command:
 - Installs only roots that are in `Cert:\LocalMachine\Root` and have not expired. A root the machine does not trust is an error for that URL; a public site outside TLS inspection has a public root, which needs no install
 - In the TUI, asks for Install or Remove, then for Auto or Manual, lists the roots and asks for confirmation (`[Y/n]`, Enter installs; Remove asks `[y/N]`); on the CLI, `-Url`, `-Subject` and `-Remove` run without a prompt, and more than one of them is an error
 - Writes each certificate as `/usr/local/share/ca-certificates/wsl-manager-<thumbprint>.crt` and runs `update-ca-certificates`, which rebuilds `/etc/ssl/certs/ca-certificates.crt`: the bundle that [Setup proxy (corporate)](#setup-proxy-corporate) points uv, Node, pip and Go at
+- Writes a patched copy instead of a CA whose Basic Constraints is not marked critical, so that Python 3.13 and later accept it (see [Patched copy of a CA](#patched-copy-of-a-ca))
 - Writes `/etc/containers/containers.conf.d/wsl-manager-ca.conf`. It mounts the bundle read-only at `/etc/wsl-manager/ca-certificates.crt` in every Podman container and points `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and `PIP_CERT` there, because images trust their own bundle, not the distribution's. The mount does not use the image's own path, so the image can still rebuild its own bundle (`update-ca-certificates`). The cost: a tool that reads only the system bundle and ignores the variables does not trust the proxy. The drop-in adds to your own lists in `containers.conf` instead of replacing them
 - Adds to the managed certificates rather than replacing them, so Auto can run for several sites one after another; every run removes managed certificates that have expired, which is how a rotated root CA leaves
 - Remove deletes all `wsl-manager-*.crt` files and the container drop-in, and rebuilds the bundle; certificates installed any other way are never touched
-- A CA that was installed by hand before stays where it is and is then trusted twice, which does no harm. Remove the old copy so that wsl-manager manages the CA alone and **Remove** really takes it out: `sudo rm /usr/local/share/ca-certificates/<old file>.crt && sudo update-ca-certificates`
+- A CA that was also installed by hand, under another file name, stays next to the patched copy. OpenSSL may then pick the original, so Python 3.13 fails again. Remove the hand-installed file, so that wsl-manager manages the CA alone and **Remove** really takes it out: `sudo rm /usr/local/share/ca-certificates/<old file>.crt && sudo update-ca-certificates`
 - Requires the `ca-certificates` package in the distribution (it brings `openssl`) and, for a non-root default user, sudo rights (see [Setup user account](#setup-user-account))
 - Leaves the distribution running: the rebuilt bundle applies to the next TLS connection
 - Is idempotent - safe to run multiple times
+
+#### Patched copy of a CA
+
+Python 3.13 and later check certificates with `VERIFY_X509_STRICT`. That check refuses a CA whose Basic Constraints extension is not marked critical, and the CA of some TLS-inspecting proxies is one. Python then fails with `Basic Constraints of CA cert not marked critical`, and so does every tool that uses it (for example the Ansible `get_url` module on Debian 13). Python 3.12 (Ubuntu 24.04) does not make the check. [ADR-0012](architecture/adr/0012-setup-ca-installs-a-patched-copy-of-a-ca-without-critical-basic-constraints.md) records the decision.
+
+For such a CA, `setup-ca` writes a patched copy to the managed file instead of the original:
+- The copy has the subject, the public key and the Subject Key Identifier of the original, Basic Constraints and keyUsage marked critical, and no Authority Key Identifier. A throwaway key of the original's key type (RSA or EC) signs it, so its signature is not valid. TLS clients do not check the signature of a trust anchor
+- `update-ca-certificates` puts the copy into the system bundle and the hashed folder `/etc/ssl/certs`, so every TLS client uses it: apt, git, curl, Python and the Podman containers. No TLS variable changes
+- The copy is valid for the whole days the original has left, so it never outlives it
+- A rerun reports `Unchanged` for a file that already holds a copy of the same CA
+
+The original goes in unchanged, with a warning on stderr that names its thumbprint and the reason, when a copy is not possible:
+- The CA has a restriction that a copy would drop: name constraints, extended key usage, certificate policies, policy constraints, inhibitAnyPolicy, or a keyUsage without keyCertSign
+- The CA's key is neither RSA nor EC
+- Less than one whole day of the CA is left
+- The copy does not match the original (subject or Subject Key Identifier), or does not pass `openssl verify -x509_strict` as its own trust anchor
+
+Python 3.13 and later keep failing for such a CA. A CA with critical Basic Constraints, and a certificate that is not a CA, go in unchanged without a warning.
+
+The copy is a workaround, and it can go when the proxy signs with a CA that marks Basic Constraints critical. In the distribution, the managed file shows critical Basic Constraints in either case, because it holds the copy. Check the original on the Windows side instead, or ask the proxy's operator:
+
+```powershell
+Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -like '*<name of the proxy CA>*' | ForEach-Object { $_.Extensions | Where-Object { $_.Oid.Value -eq '2.5.29.19' } | Select-Object Critical }
+```
+
+`Critical : True` means the CA is fixed: the next `setup-ca` run installs it unchanged, and nothing else needs to change.
 
 ### Setup proxy (corporate)
 
@@ -847,6 +876,7 @@ This command:
 - Configures `~/.config/containers/containers.conf` for Podman
 - When the proxy is on loopback (px), writes `~/.config/containers/containers.conf.d/wsl-manager-proxy.conf`
   - A container's loopback is its own, so the file makes pasta forward the container's `127.0.0.1:<port>` to the distribution's loopback
+  - The file also sets `default_rootless_network_cmd = "pasta"`. Podman 5 uses pasta by default, but Podman 4 (Ubuntu 24.04 has 4.9) uses slirp4netns, which ignores the forward. pasta needs the `passt` package, which the dev-stack role installs
   - Containers keep their own network, so `-p` works as before
   - With a proxy elsewhere, the file is deleted
 - Writes `/etc/wsl-manager/proxy-mode` (`basic`) for mode-aware teardown
