@@ -590,6 +590,14 @@ Describe "Install-WslProxy" {
             $script | Should -Match '127\\\.0\\\.0\\\.1\|localhost'
         }
 
+        It "setup-proxy.sh makes pasta the default rootless network, as Podman 4 uses slirp4netns (SC-066a)" {
+            $script = Get-Content (Join-Path $PSScriptRoot "scripts\setup-proxy.sh") -Raw
+            $script | Should -Match 'default_rootless_network_cmd = "pasta"'
+            $heredoc = [regex]::Match($script, '(?s)cat > "\$PODMAN_PROXY_DROPIN" <<EOF\r?\n(.*?)\r?\nEOF').Groups[1].Value
+            $heredoc | Should -Match 'pasta_options'
+            $heredoc | Should -Match '\[network\]\s*\r?\n(?:[^\[]*\r?\n)?default_rootless_network_cmd = "pasta"'
+        }
+
         It "setup-proxy.sh deletes the network drop-in when the proxy is not on loopback and on --remove (SC-079)" {
             $script = Get-Content (Join-Path $PSScriptRoot "scripts\setup-proxy.sh") -Raw
             ([regex]::Matches($script, 'rm -f "\$PODMAN_PROXY_DROPIN"')).Count | Should -BeGreaterOrEqual 2
