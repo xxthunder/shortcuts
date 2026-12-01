@@ -261,4 +261,121 @@ Describe "setup-ca.sh" {
         $script:caScript | Should -Match 'rm -f "\$PODMAN_CA_DROPIN"'
         $script:caScript | Should -Match '\[ -e "\$PODMAN_CA_DROPIN" \]'
     }
+
+    It "writes the patched copy with openssl x509 -in the original -key -force_pubkey -clrext -extfile -days (SC-066a)" {
+        $script:caScript | Should -Match '(?s)openssl x509 -in "[^"]+"(?:[^\n]|\\\n)*-key "[^"]+"(?:[^\n]|\\\n)*-force_pubkey "[^"]+"(?:[^\n]|\\\n)*-clrext(?:[^\n]|\\\n)*-extfile "[^"]+"(?:[^\n]|\\\n)*-days "?\$\{?days\}?"?'
+    }
+
+    It "signs the copy with a throwaway EC P-256 key (SC-066a)" {
+        $script:caScript | Should -Match 'openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256'
+    }
+
+    It "signs the copy of an RSA CA with a throwaway RSA key, so the copy ends a chain (SC-066a)" {
+        $script:caScript | Should -Match '(?s)=\s*rsaEncryption\s*\].*genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048.*genpkey -algorithm EC'
+    }
+
+    It "installs the original with a warning when the key is neither RSA nor EC (SC-066a)" {
+        $script:caScript | Should -Match '(?s)case "\$\(key_type_of "\$original"\)" in\s*rsaEncryption\|id-ecPublicKey\)'
+        $script:caScript | Should -Match 'PATCH_REASON="a key type other than RSA or EC"'
+    }
+
+    It "installs the original with a warning when the copy fails openssl verify -x509_strict as its own trust anchor (SC-066a)" {
+        $script:caScript | Should -Match 'openssl verify -x509_strict -no-CApath -CAfile "\$copy" "\$copy"'
+        $script:caScript | Should -Match '(?s)openssl verify -x509_strict[^\n]*\n\s*PATCH_REASON="[^"]*x509_strict[^"]*"\s*\n\s*return 1'
+    }
+
+    It "builds the copy from the original, not from a rebuilt subject with -subj (SC-066a)" {
+        $script:caScript | Should -Not -Match '(?m)^[^#\n]*-subj'
+    }
+
+    It "sets critical Basic Constraints, critical keyUsage, a Subject Key Identifier and no Authority Key Identifier in the copy (SC-066a)" {
+        $script:caScript | Should -Match 'basicConstraints=critical,CA:TRUE'
+        $script:caScript | Should -Match 'keyUsage=critical,keyCertSign,cRLSign'
+        $script:caScript | Should -Match 'subjectKeyIdentifier='
+        $script:caScript | Should -Match '(?m)^\s*echo "authorityKeyIdentifier=none"\s*$'
+    }
+
+    It "keeps the path length of the original on the copy (SC-066a)" {
+        $script:caScript | Should -Match 'pathlen:'
+    }
+
+    It "patches only a CA with non-critical Basic Constraints: a critical one and a non-CA are written unchanged (SC-066a)" {
+        $script:caScript | Should -Match '\*critical\*\)'
+        $script:caScript | Should -Match 'CA:TRUE'
+    }
+
+    It "checks <Name> before it patches, so a CA with that restriction stays unchanged (SC-066a)" -ForEach @(
+        @{ Name = 'nameConstraints' }
+        @{ Name = 'extendedKeyUsage' }
+        @{ Name = 'policyConstraints' }
+        @{ Name = 'certificatePolicies' }
+        @{ Name = 'inhibitAnyPolicy' }
+    ) {
+        $script:caScript | Should -Match $Name
+    }
+
+    It "leaves a CA whose keyUsage lacks keyCertSign unchanged (SC-066a)" {
+        $script:caScript | Should -Match '(?s)keyUsage.*keyCertSign'
+        $script:caScript | Should -Match '(?i)Key Usage without keyCertSign'
+    }
+
+    It "patches only when at least one whole day is left, and never rounds the day count up (SC-066a)" {
+        $script:caScript | Should -Match '/ 86400'
+        $script:caScript | Should -Match '\[ "\$days" -gt 0 \]'
+        $script:caScript | Should -Not -Match '\bdays=1\b'
+        $script:caScript | Should -Not -Match '-ge 1 \]\s*\|\|\s*days='
+    }
+
+    It "warns on stderr that a CA is not patched, and names the thumbprint and the reason (SC-066a)" {
+        $line = @($script:caScript -split "`n" | Where-Object { $_ -match 'not patched' })
+        $line.Count | Should -BeGreaterThan 0
+        ($line -join "`n") | Should -Match '\$\{?thumbprint\}?'
+        ($line -join "`n") | Should -Match '\$\{?reason\}?'
+        ($line -join "`n") | Should -Match '>&2'
+    }
+
+    It "names the reasons: a restriction, less than a day left, a copy that differs from the original (SC-066a)" {
+        $script:caScript | Should -Match '(?i)less than (one|a) (whole )?day'
+        $script:caScript | Should -Match '(?i)(subject|Subject Key Identifier)[^\n]*differ'
+    }
+
+    It "checks the subject and the Subject Key Identifier of the copy, and writes the original on a mismatch (SC-066a)" {
+        $script:caScript | Should -Match '(?i)subject_of'
+        $script:caScript | Should -Match '(?i)ski_of|subjectKeyIdentifier -in'
+        $script:caScript | Should -Match '(?s)differs.*not patched|not patched.*differs'
+    }
+
+    It "reports Unchanged and does not rewrite a file that holds a patched copy of the same original (SC-066a)" {
+        $script:caScript | Should -Match 'log_info "Unchanged: '
+        $script:caScript | Should -Match '(?s)Unchanged.*pubkey|pubkey.*Unchanged'
+        $script:caScript | Should -Match '(?i)critical'
+    }
+
+    It "keeps its temporary files in mktemp -d and removes them on exit (SC-066a)" {
+        $script:caScript | Should -Match 'mktemp -d'
+        $script:caScript | Should -Match "trap 'rm -rf [^\n]*' EXIT"
+    }
+
+    It "leaves out the second bundle, the update.d hook, the exports file and the zshenv line (SC-066a)" {
+        $script:caScript | Should -Not -Match 'ca-certificates-strict'
+        $script:caScript | Should -Not -Match 'strict-ca-bundle'
+        $script:caScript | Should -Not -Match 'update\.d'
+        $script:caScript | Should -Not -Match '/etc/profile\.d/wsl-manager-ca\.sh'
+        $script:caScript | Should -Not -Match 'zshenv'
+        $script:caScript | Should -Not -Match 'STRICT_'
+    }
+
+    It "has no strict-ca-bundle.sh next to it (SC-066a)" {
+        (Join-Path $PSScriptRoot "scripts\strict-ca-bundle.sh") | Should -Not -Exist
+    }
+}
+
+Describe "ca.ps1 text" {
+    It "does not describe a second CA bundle, a hook or an exports file (SC-066a)" {
+        $text = Get-Content (Join-Path $PSScriptRoot "ca.ps1") -Raw
+        $text | Should -Not -Match 'ca-certificates-strict'
+        $text | Should -Not -Match 'update\.d'
+        $text | Should -Not -Match 'wsl-manager-ca\.sh'
+        $text | Should -Not -Match '(?i)strict CA bundle'
+    }
 }
