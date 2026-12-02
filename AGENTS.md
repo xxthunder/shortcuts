@@ -77,7 +77,12 @@ An item runs through the closed loop on this gate:
   5. Integration tests (`testrunner.ps1 -TestPath <path> -Integration`) only for the files the change adds or changes, and only when they touch neither WSL nor the machine's own setup.
 - **Never the full runner locally.** The integration tests in `lib\wsl` run real `wsl` commands and shut WSL down, with the session in it. Those in `bin\install`, `lib\scoop` and `lib\utils` are not checked yet for changes to the Windows machine. CI runs the full suite and is the gate for them.
 - **Where the gate runs**: Windows pwsh and Windows PowerShell 5.1, on the worktree's path; `uv` in WSL.
-- **UAT runs on Windows**: in Windows PowerShell, from a copy of the branch on a Windows drive, for example `git archive <branch> | tar -x -C /mnt/c/<dir>`. Do not run it from a `\\wsl.localhost\...` path: wsl-manager converts only drive-letter paths for WSL and cannot run its scripts from there. Do not use the installed `%USERPROFILE%\shortcuts`.
+- **UAT runs on Windows, from the clone `C:\dev\xxthunder\shortcuts`**: run every UAT command in Windows PowerShell from that clone, checked out on the pull request's branch:
+  1. Clone it once if it is missing: `git clone https://github.com/xxthunder/shortcuts.git C:\dev\xxthunder\shortcuts`.
+  2. Check out the branch: `git -C C:\dev\xxthunder\shortcuts fetch origin`, then `git -C C:\dev\xxthunder\shortcuts switch <branch>` and `git -C C:\dev\xxthunder\shortcuts pull --ff-only`.
+  3. Run the tools from it, for example `pwsh -File C:\dev\xxthunder\shortcuts\tools\wsl-manager\wsl-manager.ps1 <command>`.
+
+  The clone is for the UAT only: make no commits there. The worktree's `\\wsl.localhost\...` path does not work, because wsl-manager converts only drive-letter paths for WSL; the installed `%USERPROFILE%\shortcuts` is the user's own install, not the branch.
 - **Rubric**: the general rubric of the closed loop and the Code Review Checklist below.
 
 ## Coding Guidelines
