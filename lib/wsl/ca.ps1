@@ -355,7 +355,10 @@ function Install-WslCaCertificate {
         Writes each certificate as /usr/local/share/ca-certificates/wsl-manager-<thumbprint>.crt,
         keeps the other wsl-manager certificates, deletes the ones that have expired, and rebuilds
         the system CA bundle. Certificates not named wsl-manager-*.crt are never touched. Running it
-        again with the same certificates changes nothing. It also writes
+        again with the same certificates changes nothing. For a CA whose Basic Constraints is not
+        critical, the file holds a patched copy with critical Basic Constraints, so OpenSSL's strict
+        check (Python 3.13+) accepts it; a CA with restrictions the copy would drop stays as it is,
+        with a warning. It also writes
         /etc/containers/containers.conf.d/wsl-manager-ca.conf, which mounts the bundle at
         /etc/wsl-manager/ca-certificates.crt in every Podman container and sets SSL_CERT_FILE, REQUESTS_CA_BUNDLE,
         NODE_EXTRA_CA_CERTS and PIP_CERT to that path.

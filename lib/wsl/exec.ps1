@@ -104,6 +104,33 @@ function Invoke-WslDistroCommand {
     }
 }
 
+function Assert-WslDrivePath {
+    <#
+    .SYNOPSIS
+        Throws unless a path starts with a Windows drive letter.
+
+    .DESCRIPTION
+        wsl-manager converts only drive-letter paths (C:\...) to WSL mount paths. A UNC path
+        such as \\wsl.localhost\... cannot be converted, so every script command fails.
+
+    .PARAMETER Path
+        The path to check.
+
+    .EXAMPLE
+        Assert-WslDrivePath -Path $PSScriptRoot
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Path
+    )
+
+    if ($Path -notmatch '^[A-Za-z]:\\') {
+        throw "wsl-manager must run from a Windows drive such as C:\, not from '$Path'. Copy the repository to a Windows drive and run it from there."
+    }
+}
+
 function Invoke-WslDistroScript {
     <#
     .SYNOPSIS
@@ -127,6 +154,10 @@ function Invoke-WslDistroScript {
 
     .PARAMETER PrintCommand
         If true, prints the command before execution. Default: true
+
+    .PARAMETER ShowOutput
+        Sends the script's output to the host, for a long-running script whose progress the
+        user should see. Without it, the output is discarded.
 
     .OUTPUTS
         System.Int32
@@ -162,8 +193,14 @@ function Invoke-WslDistroScript {
         [bool]$StopAtError = $true,
 
         [Parameter(Mandatory = $false)]
-        [bool]$PrintCommand = $true
+        [bool]$PrintCommand = $true,
+
+        [Parameter(Mandatory = $false)]
+        [switch]$ShowOutput
     )
+
+    # WSL mount paths exist only for drive-letter paths
+    Assert-WslDrivePath -Path $ScriptPath
 
     # Validate script exists
     if (-not (Test-Path $ScriptPath)) {
@@ -199,8 +236,13 @@ function Invoke-WslDistroScript {
     # variables (e.g. proxy settings configured in .profile).
     $commandLine = "wsl.exe --distribution $DistroName --exec bash -l `"$wslPath`"$argString"
 
-    # Execute and suppress output (we only care about exit code)
-    Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Null
+    # Execute; the output goes to the host or is discarded, so only the exit code is returned
+    if ($ShowOutput) {
+        Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Host
+    }
+    else {
+        Invoke-CommandLine -CommandLine $commandLine -StopAtError $StopAtError -PrintCommand $PrintCommand | Out-Null
+    }
 
     # Return exit code
     return $LASTEXITCODE

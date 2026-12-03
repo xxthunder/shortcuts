@@ -50,7 +50,7 @@ function Assert-Wsl2Installed {
     # wsl --version only exists in WSL 2 (store app). On WSL 1 it fails.
     $null = wsl --version 2>&1
     if ($LASTEXITCODE -ne 0) {
-        throw "WSL 2 is required but only WSL 1 was detected. Please upgrade: wsl --update"
+        throw "WSL 2 is required but only WSL 1 was detected. Please upgrade: wsl-manager update-wsl"
     }
 }
 
