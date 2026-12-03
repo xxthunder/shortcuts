@@ -358,10 +358,13 @@ function Install-WslCaCertificate {
         again with the same certificates changes nothing. For a CA whose Basic Constraints is not
         critical, the file holds a patched copy with critical Basic Constraints, so OpenSSL's strict
         check (Python 3.13+) accepts it; a CA with restrictions the copy would drop stays as it is,
-        with a warning. It also writes
+        with a warning. The originals stay in /usr/local/share/wsl-manager/originals, and
+        /usr/local/share/wsl-manager/ca-originals.crt holds them for NODE_EXTRA_CA_CERTS, because
+        Claude Code drops a patched copy. It also writes
         /etc/containers/containers.conf.d/wsl-manager-ca.conf, which mounts the bundle at
-        /etc/wsl-manager/ca-certificates.crt in every Podman container and sets SSL_CERT_FILE, REQUESTS_CA_BUNDLE,
-        NODE_EXTRA_CA_CERTS and PIP_CERT to that path.
+        /etc/wsl-manager/ca-certificates.crt in every Podman container and sets SSL_CERT_FILE, REQUESTS_CA_BUNDLE
+        and PIP_CERT to that path, and mounts the originals at /etc/wsl-manager/ca-originals.crt for
+        NODE_EXTRA_CA_CERTS.
 
     .PARAMETER DistroName
         The name of the WSL distribution.

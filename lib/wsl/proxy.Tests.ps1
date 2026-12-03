@@ -646,9 +646,23 @@ Describe "Install-WslProxy" {
             $script | Should -Match '\[ -r /etc/ssl/certs/ca-certificates.crt \]'
             $script | Should -Match 'export SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt"'
             $script | Should -Match 'export SSL_CERT_DIR="/etc/ssl/certs"'
-            $script | Should -Match 'export NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"'
+            $script | Should -Match 'NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"'
             $script | Should -Match 'export REQUESTS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"'
             $script | Should -Match 'export PIP_CERT="/etc/ssl/certs/ca-certificates.crt"'
+        }
+
+        It "setup-proxy.sh sets NODE_EXTRA_CA_CERTS to the originals file when readable at login, else to the system bundle (SC-066a)" {
+            $script = Get-Content (Join-Path $PSScriptRoot "scripts\setup-proxy.sh") -Raw
+            $script | Should -Match '\[ -r /usr/local/share/wsl-manager/ca-originals\.crt \]'
+            $script | Should -Match 'NODE_EXTRA_CA_CERTS="/usr/local/share/wsl-manager/ca-originals\.crt"'
+            $script | Should -Match '(?s)ca-originals\.crt.*(else|\|\|).*NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates\.crt"'
+        }
+
+        It "setup-proxy.sh keeps the other CA variables on the system bundle (SC-066a)" {
+            $script = Get-Content (Join-Path $PSScriptRoot "scripts\setup-proxy.sh") -Raw
+            $script | Should -Not -Match 'SSL_CERT_FILE="/usr/local/share/wsl-manager'
+            $script | Should -Not -Match 'REQUESTS_CA_BUNDLE="/usr/local/share/wsl-manager'
+            $script | Should -Not -Match 'PIP_CERT="/usr/local/share/wsl-manager'
         }
     }
 
