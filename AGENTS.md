@@ -79,7 +79,7 @@ An item runs through the closed loop on this gate:
 - **Where the gate runs**: Windows pwsh and Windows PowerShell 5.1, on the worktree's path; `uv` in WSL.
 - **UAT runs on Windows, from the clone `C:\dev\xxthunder\shortcuts`**: run every UAT command in Windows PowerShell from that clone, checked out on the pull request's branch:
   1. Clone it once if it is missing: `git clone https://github.com/xxthunder/shortcuts.git C:\dev\xxthunder\shortcuts`.
-  2. Check out the branch: `git -C C:\dev\xxthunder\shortcuts fetch origin`, then `git -C C:\dev\xxthunder\shortcuts switch <branch>` and `git -C C:\dev\xxthunder\shortcuts pull --ff-only`.
+  2. Check out the branch as it is on `origin`: `git -C C:\dev\xxthunder\shortcuts fetch origin`, then `git -C C:\dev\xxthunder\shortcuts switch -C <branch> origin/<branch>`. This also works after the branch was rebased and pushed with `--force-with-lease`.
   3. Run the tools from it, for example `pwsh -File C:\dev\xxthunder\shortcuts\tools\wsl-manager\wsl-manager.ps1 <command>`.
 
   The clone is for the UAT only: make no commits there. The worktree's `\\wsl.localhost\...` path does not work, because wsl-manager converts only drive-letter paths for WSL; the installed `%USERPROFILE%\shortcuts` is the user's own install, not the branch.
