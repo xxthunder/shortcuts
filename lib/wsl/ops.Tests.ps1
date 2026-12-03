@@ -211,7 +211,8 @@ Describe "Copy-WslDistro" {
         It "Should display how to start the cloned distribution" {
             $output = Copy-WslDistro -SourceName "Ubuntu" -TargetName "MyUbuntu" -Confirm:$false 6>&1
 
-            $output -join ' ' | Should -Match "To start: wsl.exe --distribution MyUbuntu"
+            $output -join ' ' | Should -Match "To start: wsl-manager shell MyUbuntu"
+            $output -join ' ' | Should -Not -Match "wsl\.exe"
         }
 
         It "Should trim whitespace from distribution names" {

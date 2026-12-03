@@ -198,7 +198,7 @@ To use $self, first remove $other, or use a separate WSL distribution.
                 Write-Information ""
                 Write-Information "Next steps:"
                 Write-Information "  1. Start the distribution:"
-                Write-Information "       wsl.exe --distribution $DistroName  (or: wsl-manager shell $DistroName)"
+                Write-Information "       wsl-manager shell $DistroName"
                 Write-Information "  2. Test the container runtime (should work without sudo):"
                 Write-Information "       $Runtime ps"
                 Write-Information "       $Runtime run hello-world"

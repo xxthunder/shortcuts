@@ -657,6 +657,15 @@ Describe "Invoke-CreateDistro" {
             Should -Invoke Write-Host -ParameterFilter { $Object -like "*not available*" }
             Should -Invoke New-WslDistro -Times 0
         }
+
+        It "Should point to 'wsl-manager install' for the picker, not wsl.exe" {
+            Mock Get-WslAvailableDistro { @("Debian", "Ubuntu") }
+
+            Invoke-CreateDistro -Name "NonExistent"
+
+            Should -Invoke Write-Host -ParameterFilter { $Object -like "*wsl-manager install*" }
+            Should -Invoke Write-Host -Times 0 -ParameterFilter { $Object -like "*wsl.exe*" }
+        }
     }
 
     Context "When Name is not provided" {

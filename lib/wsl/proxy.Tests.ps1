@@ -76,7 +76,8 @@ Describe "Install-WslProxy" {
 
             $result | Should -BeTrue
             Should -Invoke Write-Warning -ParameterFilter {
-                $Message -like "*Proxy was configured successfully*auto-terminate failed*"
+                $Message -like "*Proxy was configured successfully*auto-terminate failed*wsl-manager terminate Debian*" -and
+                $Message -notlike "*wsl.exe*"
             }
         }
     }

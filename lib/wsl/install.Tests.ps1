@@ -165,7 +165,8 @@ Describe "New-WslDistro" {
 
             $output = New-WslDistro -Name "Ubuntu" -Confirm:$false 6>&1
 
-            $output -join ' ' | Should -Match "To start: wsl.exe --distribution Ubuntu"
+            $output -join ' ' | Should -Match "To start: wsl-manager shell Ubuntu"
+            $output -join ' ' | Should -Not -Match "wsl\.exe"
         }
 
         It "Should trim whitespace from distribution name" {

@@ -55,7 +55,7 @@ Describe "Assert-Wsl2Installed" {
             Mock wsl { "error" } -ParameterFilter { $args[0] -eq "--version" }
             $global:LASTEXITCODE = 1
 
-            { Assert-Wsl2Installed } | Should -Throw "*WSL 2 is required*"
+            { Assert-Wsl2Installed } | Should -Throw "*WSL 2 is required*wsl-manager update-wsl*"
         }
     }
 }

@@ -178,7 +178,7 @@ function Copy-WslDistro {
 
             Write-Output "Successfully cloned '$SourceName' to '$TargetName'."
             Write-Output ""
-            Write-Output "To start: wsl.exe --distribution $TargetName  (or: wsl-manager shell $TargetName)"
+            Write-Output "To start: wsl-manager shell $TargetName"
         }
         finally {
             # Clean up temp file
