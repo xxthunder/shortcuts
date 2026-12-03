@@ -253,8 +253,8 @@ Describe "setup-ca.sh" {
     It "mounts the bundle into every Podman container and points tools at it (SC-079)" {
         $script:caScript | Should -Match 'PODMAN_CA_DROPIN="/etc/containers/containers\.conf\.d/wsl-manager-ca\.conf"'
         $script:caScript | Should -Match 'CONTAINER_BUNDLE="/etc/wsl-manager/ca-certificates\.crt"'
-        $script:caScript | Should -Match 'volumes = \["\$BUNDLE:\$CONTAINER_BUNDLE:ro", \{append=true\}\]'
-        $script:caScript | Should -Match 'env = \["SSL_CERT_FILE=\$CONTAINER_BUNDLE", "REQUESTS_CA_BUNDLE=\$CONTAINER_BUNDLE", "NODE_EXTRA_CA_CERTS=\$CONTAINER_BUNDLE", "PIP_CERT=\$CONTAINER_BUNDLE", \{append=true\}\]'
+        $script:caScript | Should -Match 'volumes = \[[^\n]*"\$BUNDLE:\$CONTAINER_BUNDLE:ro"[^\n]*\{append=true\}\]'
+        $script:caScript | Should -Match '(?m)^env = \[[^\n]*"SSL_CERT_FILE=\$CONTAINER_BUNDLE"[^\n]*"REQUESTS_CA_BUNDLE=\$CONTAINER_BUNDLE"[^\n]*"PIP_CERT=\$CONTAINER_BUNDLE"[^\n]*\{append=true\}\]'
     }
 
     It "deletes the Podman drop-in on --remove and checks it is gone (SC-079)" {
@@ -367,6 +367,66 @@ Describe "setup-ca.sh" {
 
     It "has no strict-ca-bundle.sh next to it (SC-066a)" {
         (Join-Path $PSScriptRoot "scripts\strict-ca-bundle.sh") | Should -Not -Exist
+    }
+
+    It "keeps the original of every certificate in /usr/local/share/wsl-manager/originals/THUMBPRINT.crt, with the Unchanged/Installed check (SC-066a)" {
+        $script:caScript | Should -Match '="/usr/local/share/wsl-manager/originals"'
+        $script:caScript | Should -Match '(?is)install_certs\(\) \{.*?write_managed "[^"]*ORIGINALS[^"]*\$\{?thumbprint\}?\.crt" "\$original"'
+    }
+
+    It "writes the original before the patch decision, so no branch skips it (SC-066a)" {
+        $body = [regex]::Match($script:caScript, '(?s)install_certs\(\) \{.*?\n\}').Value
+        $first = $body.IndexOf('ORIGINALS')
+        $first | Should -BeGreaterOrEqual 0
+        $first | Should -BeLessThan $body.IndexOf('patch_decision')
+    }
+
+    It "rebuilds /usr/local/share/wsl-manager/ca-originals.crt from the originals whose managed file exists (SC-066a)" {
+        $script:caScript | Should -Match '="/usr/local/share/wsl-manager/ca-originals\.crt"'
+        $script:caScript | Should -Match '(?s)for \w+ in "?\$\{?[A-Z_]*ORIGINALS[A-Z_]*\}?"?/\*\.crt'
+        $script:caScript | Should -Match '\[ -[ef] "\$CA_DIR/\$\{PREFIX\}[^"]*" \]'
+    }
+
+    It "deletes an original whose managed file is gone (SC-066a)" {
+        $script:caScript | Should -Match '(?s)(-[ef] "\$CA_DIR/\$\{PREFIX\}[^"]*" \][^\n]*\n.*?rm -f|rm -f[^\n]*\n[^\n]*-[ef] "\$CA_DIR/\$\{PREFIX\})'
+        $script:caScript | Should -Match 'rm -f[^\n]*(ORIGINALS|original)'
+    }
+
+    It "appends the managed file itself to ca-originals.crt when it has no original, a file installed before SC-066a (SC-066a)" {
+        $body = [regex]::Match($script:caScript, '(?s)rebuild_originals\(\) \{.*?\n\}').Value
+        $body | Should -Match '(?s)for \w+ in [^\n]*\$\{?PREFIX\}?\*\.crt'
+        [regex]::Matches($body, 'cat "\$\w+" >> "\$WORK_DIR/ca-originals\.crt"').Count | Should -BeGreaterOrEqual 2
+    }
+
+    It "rewrites the originals file after install and after remove (SC-066a)" {
+        $install = [regex]::Match($script:caScript, '(?s)install_certs\(\) \{.*?\n\}').Value
+        $remove = [regex]::Match($script:caScript, '(?s)remove_certs\(\) \{.*?\n\}').Value
+        $install | Should -Match 'rebuild|collect'
+        $install.IndexOf('prune_expired') | Should -BeLessThan ([regex]::Match($install, 'rebuild|collect').Index)
+        $remove | Should -Match '(?i)originals'
+    }
+
+    It "mounts ca-originals.crt read-only at /etc/wsl-manager/ca-originals.crt (SC-066a)" {
+        $script:caScript | Should -Match '="/etc/wsl-manager/ca-originals\.crt"'
+        $script:caScript | Should -Match '(?m)^volumes = \[[^\n]*ORIGINALS[^\n]*:ro"[^\n]*\{append=true\}\]'
+    }
+
+    It "points NODE_EXTRA_CA_CERTS in the Podman drop-in at the originals, the other variables at the bundle (SC-066a)" {
+        $script:caScript | Should -Match '"NODE_EXTRA_CA_CERTS=\$\{?[A-Z_]*ORIGINALS[A-Z_]*\}?"'
+        $script:caScript | Should -Not -Match 'NODE_EXTRA_CA_CERTS=\$CONTAINER_BUNDLE'
+        $script:caScript | Should -Match '"SSL_CERT_FILE=\$CONTAINER_BUNDLE"'
+        $script:caScript | Should -Match '"REQUESTS_CA_BUNDLE=\$CONTAINER_BUNDLE"'
+        $script:caScript | Should -Match '"PIP_CERT=\$CONTAINER_BUNDLE"'
+    }
+
+    It "deletes originals/ and ca-originals.crt on --remove and checks both are gone (SC-066a)" {
+        $removeFn = [regex]::Match($script:caScript, '(?s)remove_certs\(\) \{.*?\n\}').Value
+        $removeFn | Should -Match 'rm -rf[^\n]*ORIGINALS_DIR'
+        $removeFn | Should -Match 'rm -f[^\n]*ORIGINALS_FILE'
+        $verify = $script:caScript.Substring($script:caScript.IndexOf('# 3. Apply and verify'))
+        $verify = $verify.Substring(0, $verify.IndexOf('exit 0'))
+        $verify | Should -Match '(?s)\[ -e "\$\{?ORIGINALS_DIR\}?" \].*exit 3'
+        $verify | Should -Match '(?s)\[ -e "\$\{?ORIGINALS_FILE\}?" \].*exit 3'
     }
 }
 

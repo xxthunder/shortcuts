@@ -820,11 +820,12 @@ This command:
 - **Manual** finds the roots by name: it selects the certificates in `Cert:\LocalMachine\Root` whose subject matches a PowerShell wildcard such as `*Contoso*`; without wildcards, only an exactly equal subject matches. It fails without changing the distribution when nothing matches, and asks you to narrow a pattern that matches too many certificates
 - Installs only roots that are in `Cert:\LocalMachine\Root` and have not expired. A root the machine does not trust is an error for that URL; a public site outside TLS inspection has a public root, which needs no install
 - In the TUI, asks for Install or Remove, then for Auto or Manual, lists the roots and asks for confirmation (`[Y/n]`, Enter installs; Remove asks `[y/N]`); on the CLI, `-Url`, `-Subject` and `-Remove` run without a prompt, and more than one of them is an error
-- Writes each certificate as `/usr/local/share/ca-certificates/wsl-manager-<thumbprint>.crt` and runs `update-ca-certificates`, which rebuilds `/etc/ssl/certs/ca-certificates.crt`: the bundle that [Setup proxy (corporate)](#setup-proxy-corporate) points uv, Node, pip and Go at
+- Writes each certificate as `/usr/local/share/ca-certificates/wsl-manager-<thumbprint>.crt` and runs `update-ca-certificates`, which rebuilds `/etc/ssl/certs/ca-certificates.crt`: the bundle that [Setup proxy (corporate)](#setup-proxy-corporate) points uv, pip and Go at
 - Writes a patched copy instead of a CA whose Basic Constraints is not marked critical, so that Python 3.13 and later accept it (see [Patched copy of a CA](#patched-copy-of-a-ca))
-- Writes `/etc/containers/containers.conf.d/wsl-manager-ca.conf`. It mounts the bundle read-only at `/etc/wsl-manager/ca-certificates.crt` in every Podman container and points `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, `NODE_EXTRA_CA_CERTS` and `PIP_CERT` there, because images trust their own bundle, not the distribution's. The mount does not use the image's own path, so the image can still rebuild its own bundle (`update-ca-certificates`). The cost: a tool that reads only the system bundle and ignores the variables does not trust the proxy. The drop-in adds to your own lists in `containers.conf` instead of replacing them
+- Keeps the original of every certificate it installs, patched or not, in `/usr/local/share/wsl-manager/originals/<thumbprint>.crt`, and writes `/usr/local/share/wsl-manager/ca-originals.crt`: the originals whose managed file still exists, one after the other. An original whose managed file is gone (expired, removed) is deleted. `NODE_EXTRA_CA_CERTS` points at this file, not at the bundle (see [Node and Claude Code get the originals](#node-and-claude-code-get-the-originals))
+- Writes `/etc/containers/containers.conf.d/wsl-manager-ca.conf`. It mounts the bundle read-only at `/etc/wsl-manager/ca-certificates.crt` in every Podman container and points `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `PIP_CERT` there, because images trust their own bundle, not the distribution's. The mount does not use the image's own path, so the image can still rebuild its own bundle (`update-ca-certificates`). The cost: a tool that reads only the system bundle and ignores the variables does not trust the proxy. The drop-in adds to your own lists in `containers.conf` instead of replacing them. It also mounts `ca-originals.crt` read-only at `/etc/wsl-manager/ca-originals.crt` and points `NODE_EXTRA_CA_CERTS` there
 - Adds to the managed certificates rather than replacing them, so Auto can run for several sites one after another; every run removes managed certificates that have expired, which is how a rotated root CA leaves
-- Remove deletes all `wsl-manager-*.crt` files and the container drop-in, and rebuilds the bundle; certificates installed any other way are never touched
+- Remove deletes all `wsl-manager-*.crt` files, the originals, `ca-originals.crt` and the container drop-in, and rebuilds the bundle; certificates installed any other way are never touched
 - A CA that was also installed by hand, under another file name, stays next to the patched copy. OpenSSL may then pick the original, so Python 3.13 fails again. Remove the hand-installed file, so that wsl-manager manages the CA alone and **Remove** really takes it out: `sudo rm /usr/local/share/ca-certificates/<old file>.crt && sudo update-ca-certificates`
 - Requires the `ca-certificates` package in the distribution (it brings `openssl`) and, for a non-root default user, sudo rights (see [Setup user account](#setup-user-account))
 - Leaves the distribution running: the rebuilt bundle applies to the next TLS connection
@@ -836,7 +837,7 @@ Python 3.13 and later check certificates with `VERIFY_X509_STRICT`. That check r
 
 For such a CA, `setup-ca` writes a patched copy to the managed file instead of the original:
 - The copy has the subject, the public key and the Subject Key Identifier of the original, Basic Constraints and keyUsage marked critical, and no Authority Key Identifier. A throwaway key of the original's key type (RSA or EC) signs it, so its signature is not valid. TLS clients do not check the signature of a trust anchor
-- `update-ca-certificates` puts the copy into the system bundle and the hashed folder `/etc/ssl/certs`, so every TLS client uses it: apt, git, curl, Python and the Podman containers. No TLS variable changes
+- `update-ca-certificates` puts the copy into the system bundle and the hashed folder `/etc/ssl/certs`, so every TLS client uses it: apt, git, curl, Python and the Podman containers. Node is the exception: `NODE_EXTRA_CA_CERTS` gets the originals (see below)
 - The copy is valid for the whole days the original has left, so it never outlives it
 - A rerun reports `Unchanged` for a file that already holds a copy of the same CA
 
@@ -856,6 +857,16 @@ Get-ChildItem Cert:\LocalMachine\Root | Where-Object Subject -like '*<name of th
 
 `Critical : True` means the CA is fixed: the next `setup-ca` run installs it unchanged, and nothing else needs to change.
 
+#### Node and Claude Code get the originals
+
+Claude Code checks the self-signature of every self-named certificate in `NODE_EXTRA_CA_CERTS`. It drops the patched copy, whose signature is not valid, and then fails with `SELF_SIGNED_CERT_IN_CHAIN`. Node adds the certificates in `NODE_EXTRA_CA_CERTS` to its own built-in roots and does not make Python's strict check, so the originals are enough for it. For that reason `NODE_EXTRA_CA_CERTS` points at `/usr/local/share/wsl-manager/ca-originals.crt`, in the distribution and in the Podman containers, while `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `PIP_CERT` stay on the bundle.
+
+A tool that copies `NODE_EXTRA_CA_CERTS` from the environment, for example into the dev container of a project, picks up the originals file from the exports of [Setup proxy (corporate)](#setup-proxy-corporate). Start a new shell after `setup-ca`, so that the exports see the file.
+
+Node gets only the CAs that `setup-ca` manages (`wsl-manager-*.crt`). A CA installed by hand under another file name is in the system bundle, but not in `ca-originals.crt`, so Node does not trust it. Install it with `setup-ca` instead.
+
+A managed CA that was installed before this change has no original. Its managed file goes into `ca-originals.crt` as it is. When `setup-ca` patched that CA then, the file holds the patched copy, and Claude Code drops it. After the update, run `setup-ca` once more with all your CAs, so that each one gets its original.
+
 ### Setup proxy (corporate)
 
 Configure corporate proxy settings with automatic detection. Auto-detects proxy from PAC/registry, prompts for credentials if needed, and supports DIRECT (no proxy) mode to remove proxy configurations.
@@ -870,7 +881,8 @@ This command:
 - Auto mode also probes for a running local **px** proxy (see [px-proxy](runbooks/px-proxy.md)). When px is up, you choose between the px endpoint (`http://127.0.0.1:3128`, reachable from WSL via mirrored networking; px authenticates to the corporate proxy via SSPI on the Windows host, so no credentials are stored) and the PAC-detected corporate proxy
 - After a corporate proxy URL is resolved, prompts for auth method: `[A]nonymous` (no credentials) or `[B]asic` (username/password embedded in the URL, prefilled with your Windows username)
 - Writes proxy exports (`http_proxy`, `https_proxy`, `no_proxy`, and their uppercase variants) to a managed file `/etc/profile.d/wsl-manager-proxy.sh`, and sources it from `/etc/zsh/zshenv` so both bash and zsh pick them up on a normal WSL launch; legacy `~/.profile`, `~/.bashrc`, and `/etc/environment` blocks are migrated away
-- Points tools that ship their own CA bundle (uv, Node, pip/requests, Go) at the system trust store via `SSL_CERT_FILE`, `NODE_EXTRA_CA_CERTS`, `REQUESTS_CA_BUNDLE`, and `PIP_CERT` so corporate TLS inspection works
+- Points tools that ship their own CA bundle (uv, pip/requests, Go) at the system trust store via `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, and `PIP_CERT` so corporate TLS inspection works
+- Points Node at the original CAs via `NODE_EXTRA_CA_CERTS`: `/usr/local/share/wsl-manager/ca-originals.crt` when that file is readable at login, else the system bundle. The test runs at every login, so `setup-ca` and `setup-proxy` can run in either order (see [Node and Claude Code get the originals](#node-and-claude-code-get-the-originals))
 - Configures `/etc/apt/apt.conf.d/99proxy` for APT package manager
 - Configures `~/.docker/config.json` proxy settings
 - Configures `~/.config/containers/containers.conf` for Podman

@@ -28,7 +28,10 @@ In our runs, OpenSSL, apt and git accepted the copy as a trust anchor. A CA in t
 - Write the original unchanged, with a warning on stderr that names the thumbprint and the reason, when the CA has a restriction a copy would drop, when its key is neither RSA nor EC, when less than one whole day is left, or when a check of the copy fails. The restrictions are name constraints, extended key usage, certificate policies, policy constraints, inhibitAnyPolicy, and a keyUsage without keyCertSign.
 - Write the original unchanged, without a warning, for a CA with critical Basic Constraints and for a certificate that is not a CA.
 - Report `Unchanged` and keep the file when it already holds a copy of the same CA: same subject, same public key, Basic Constraints critical.
-- Let `update-ca-certificates` put the managed files into the system bundle and the hashed folder, as before. Set no TLS variable and add no second bundle.
+- Let `update-ca-certificates` put the managed files into the system bundle and the hashed folder, as before. Add no second bundle.
+- Keep the original of every installed certificate, patched or not, in `/usr/local/share/wsl-manager/originals/<thumbprint>.crt`. Write it before the patch decision, with the same `Unchanged`/`Installed` check as the managed file.
+- After every install, write `/usr/local/share/wsl-manager/ca-originals.crt` from the originals whose managed file exists. Delete an original whose managed file is gone. Let `--remove` delete the originals and the file, and check that they are gone.
+- Point `NODE_EXTRA_CA_CERTS` at the originals file: in `/etc/profile.d/wsl-manager-proxy.sh` of `setup-proxy` when the file is readable at login, else at the system bundle; in the Podman drop-in through a read-only mount at `/etc/wsl-manager/ca-originals.crt`. Keep `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE` and `PIP_CERT` on the bundle.
 - Remove the workaround when the proxy's CA marks Basic Constraints critical: `setup-ca` then installs the CA unchanged, without a code change.
 
 ## Alternatives considered
@@ -42,7 +45,7 @@ In our runs, OpenSSL, apt and git accepted the copy as a trust anchor. A CA in t
 
 ## Consequences
 
-- Every TLS client of the distribution trusts the proxy's CA through a certificate that the CA's owner did not issue. Its signature is not valid, and only the rule that a trust anchor's signature is not verified makes it work. A client that checks the signature of a trust anchor rejects the copy. No such client was found in the runs: OpenSSL 3.0 and 3.5 (Python, curl, apt on Debian 13) and GnuTLS (git, apt on Ubuntu 24.04) accepted it.
+- Every TLS client of the distribution trusts the proxy's CA through a certificate that the CA's owner did not issue. Its signature is not valid, and only the rule that a trust anchor's signature is not verified makes it work. A client that checks the signature of a trust anchor rejects the copy. OpenSSL 3.0 and 3.5 (Python, curl, apt on Debian 13) and GnuTLS (git, apt on Ubuntu 24.04) accepted it. Claude Code is such a client: it checks the self-signature of every self-named certificate in `NODE_EXTRA_CA_CERTS`, drops the copy and fails with `SELF_SIGNED_CERT_IN_CHAIN`. Node adds `NODE_EXTRA_CA_CERTS` to its own built-in roots and does not make Python's strict check, so it gets the originals file instead of the bundle. That is why `setup-ca` keeps the originals next to the copies.
 - The Podman containers get the copy through the system bundle, which the drop-in of [ADR 0006](0006-containers-get-proxy-by-port-forward-and-ca-at-own-path.md) mounts.
 - A CA with one of the restrictions listed in the Decision keeps failing the strict check. The warning of `setup-ca` names it on every run.
 - The copy never outlives the original, and the expiry prune of `setup-ca` removes it with the original's end.

@@ -203,6 +203,29 @@ printf 'basicConstraints=CA:FALSE\nsubjectAltName=DNS:leaf-rsa.test\nauthorityKe
         (Get-ManagedThumbprint -Certificate $script:caCritical) | Should -Be $script:caCritical.Thumbprint
     }
 
+    It "Should keep the original byte for byte in originals/ and the patched copy in the managed file (SC-066a)" {
+        $originalPath = "/usr/local/share/wsl-manager/originals/$($script:caUmlaut.Thumbprint).crt"
+        $line = Invoke-PatchTestCommand -Command "openssl x509 -noout -fingerprint -sha1 -in $originalPath"
+        $originalThumbprint = ($line -replace '^.*=', '' -replace ':', '').Trim()
+
+        $originalThumbprint | Should -Be $script:caUmlaut.Thumbprint
+        (Invoke-PatchTestCommand -Command "cmp /tmp/patch-um.pem $originalPath && echo same") | Should -Match 'same'
+        (Get-ManagedThumbprint -Certificate $script:caUmlaut) | Should -Not -Be $script:caUmlaut.Thumbprint
+    }
+
+    It "Should hold the original, not the patched copy, in ca-originals.crt (SC-066a)" {
+        $flatten = @'
+sed '/-----/d' {0} | tr -d '\n'
+'@
+        $originalBody = Invoke-PatchTestCommand -Command ($flatten.Trim() -f '/tmp/patch-um.pem')
+        $copyBody = Invoke-PatchTestCommand -Command ($flatten.Trim() -f $script:umlautPath)
+        $collected = Invoke-PatchTestCommand -Command "tr -d '\n' < /usr/local/share/wsl-manager/ca-originals.crt"
+
+        $originalBody | Should -Not -BeNullOrEmpty
+        $collected.Contains($originalBody) | Should -BeTrue
+        $collected.Contains($copyBody) | Should -BeFalse
+    }
+
     It "Should report Unchanged on a second install, and warn again for the two CAs it cannot patch" {
         $run = Invoke-SetupCaDirect -Certificate $script:all
         $run.ExitCode | Should -Be 0
@@ -221,5 +244,29 @@ printf 'basicConstraints=CA:FALSE\nsubjectAltName=DNS:leaf-rsa.test\nauthorityKe
 
         $left = Invoke-PatchTestCommand -Command "ls $script:caDir/wsl-manager-*.crt 2>/dev/null; true"
         $left.Trim() | Should -BeNullOrEmpty
+    }
+
+    It "Should remove originals/ and ca-originals.crt on remove (SC-066a)" {
+        $result = Invoke-PatchTestCommand -Command "test ! -e /usr/local/share/wsl-manager/originals && test ! -e /usr/local/share/wsl-manager/ca-originals.crt && echo gone"
+
+        $result | Should -Match 'gone'
+    }
+
+    It "Should add a managed file without an original to ca-originals.crt as its own original (SC-066a)" {
+        $flatten = @'
+sed '/-----/d' {0} | tr -d '\n'
+'@
+        # A CA installed before this change has a managed file and no original: install A, delete originals/, install B
+        Install-WslCaCertificate -DistroName $script:distroName -Certificate $script:caCritical -Confirm:$false
+        Invoke-PatchTestCommand -Command "rm -rf /usr/local/share/wsl-manager/originals" | Out-Null
+        Install-WslCaCertificate -DistroName $script:distroName -Certificate $script:caRsa -Confirm:$false
+
+        $managedBodyA = Invoke-PatchTestCommand -Command ($flatten.Trim() -f (Get-ManagedPath -Certificate $script:caCritical))
+        $originalBodyB = Invoke-PatchTestCommand -Command ($flatten.Trim() -f '/tmp/patch-rsa.pem')
+        $collected = Invoke-PatchTestCommand -Command "tr -d '\n' < /usr/local/share/wsl-manager/ca-originals.crt"
+
+        $managedBodyA | Should -Not -BeNullOrEmpty
+        $collected.Contains($managedBodyA) | Should -BeTrue
+        $collected.Contains($originalBodyB) | Should -BeTrue
     }
 }

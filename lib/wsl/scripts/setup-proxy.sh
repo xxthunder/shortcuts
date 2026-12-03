@@ -192,7 +192,14 @@ export NO_PROXY="$NO_PROXY"
 if [ -r /etc/ssl/certs/ca-certificates.crt ]; then
     export SSL_CERT_FILE="/etc/ssl/certs/ca-certificates.crt"
     export SSL_CERT_DIR="/etc/ssl/certs"
-    export NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"
+    # Node adds NODE_EXTRA_CA_CERTS to its own roots, so the original CAs from
+    # setup-ca are enough. Claude Code drops a patched copy, whose self-signature
+    # is not valid (SC-066a).
+    if [ -r /usr/local/share/wsl-manager/ca-originals.crt ]; then
+        export NODE_EXTRA_CA_CERTS="/usr/local/share/wsl-manager/ca-originals.crt"
+    else
+        export NODE_EXTRA_CA_CERTS="/etc/ssl/certs/ca-certificates.crt"
+    fi
     export REQUESTS_CA_BUNDLE="/etc/ssl/certs/ca-certificates.crt"
     export PIP_CERT="/etc/ssl/certs/ca-certificates.crt"
 fi
