@@ -507,9 +507,9 @@ cat /proc/sys/fs/binfmt_misc/WSLInterop
 
 4. **Restart distribution:**
 
-```bash
-wsl.exe --terminate Ubuntu-24.04
-wsl --distribution Ubuntu-24.04
+```powershell
+wsl-manager terminate Ubuntu-24.04
+wsl-manager shell Ubuntu-24.04
 ```
 
 #### Docker/Interop Breaks After Opening WSL Folder in VS Code

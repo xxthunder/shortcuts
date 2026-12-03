@@ -288,6 +288,13 @@ Describe "Install-WslDevStack" {
             $result | Should -BeTrue
             Should -Invoke Stop-WslDistro -Times 1 -ParameterFilter { $Name -eq "Debian" }
         }
+
+        It "Should name 'wsl-manager shell' to start the distribution, not wsl.exe" {
+            $output = Install-WslDevStack -DistroName "Debian" -Confirm:$false 6>&1
+
+            $output -join ' ' | Should -Match "wsl-manager shell Debian"
+            $output -join ' ' | Should -Not -Match "wsl\.exe"
+        }
     }
 
     Context "-WhatIf" {

@@ -289,7 +289,7 @@ Then run setup-proxy again.
                     Stop-WslDistro -Name $DistroName -Confirm:$false | Out-Null
                 }
                 catch {
-                    Write-Warning "Proxy was configured successfully, but auto-terminate failed: $_. Run 'wsl.exe --terminate $DistroName' manually so a fresh shell picks up the new environment."
+                    Write-Warning "Proxy was configured successfully, but auto-terminate failed: $_. Run 'wsl-manager terminate $DistroName' manually so a fresh shell picks up the new environment."
                 }
                 return $true
             }

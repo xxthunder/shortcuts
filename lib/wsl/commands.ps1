@@ -258,7 +258,7 @@ function Invoke-CreateDistro {
             Write-Host "  - $distro" -ForegroundColor Yellow
         }
         Write-Host ""
-        Write-Host "Run 'wsl.exe --list --online' to see all available distributions." -ForegroundColor Yellow
+        Write-Host "Run 'wsl-manager install' without a name to pick one from this list." -ForegroundColor Yellow
         return
     }
 
