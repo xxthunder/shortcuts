@@ -50,7 +50,6 @@
 ### In Progress
 - [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
-- [SC-073l — Trace graph and traceability report with sphinx-needs-trace](sc-073l.md)
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
@@ -70,6 +69,7 @@
 - [SC-084 — A release branch holds only the files users need](sc-084.md)
 - [SC-079 — Containers in a mirrored-mode distribution reach neither the proxy nor its CA](sc-079.md)
 - [SC-074 — README as landing page, the documentation on GitHub Pages](sc-074.md)
+- [SC-073l — Trace graph and traceability report with sphinx-needs-trace](sc-073l.md)
 - [SC-073h — update-scoop requirements](sc-073h.md)
 - [SC-073g — ADR headers in design-record's template format](sc-073g.md)
 - [SC-073d — Pester test results linked to their tests](sc-073d.md)
