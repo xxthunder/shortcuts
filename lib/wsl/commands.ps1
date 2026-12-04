@@ -695,6 +695,8 @@ function Invoke-SetupDevStack {
         Also installs Claude Code (alias ClaudeCode). Asked for when DistroName is empty.
     .PARAMETER Username
         The distribution user to set up. Defaults to the default user in /etc/wsl.conf.
+    .PARAMETER VarsFile
+        Optional YAML file with extra variables for the dev-stack role.
     .PARAMETER Distros
         Optional pre-fetched list of distributions. If provided, skips fetching and reprinting the table.
     #>
@@ -707,6 +709,7 @@ function Invoke-SetupDevStack {
         [Alias('ClaudeCode')]
         [switch]$WithClaudeCode,
         [string]$Username = "",
+        [string]$VarsFile = "",
         [PSCustomObject[]]$Distros = $null
     )
 
@@ -735,6 +738,7 @@ function Invoke-SetupDevStack {
         Confirm    = $false
     }
     if (-not [string]::IsNullOrWhiteSpace($Username)) { $installParams.Username = $Username }
+    if (-not [string]::IsNullOrWhiteSpace($VarsFile)) { $installParams.VarsFile = $VarsFile }
     $result = Install-WslDevStack @installParams
 
     if ($result) {
@@ -984,6 +988,8 @@ function Invoke-WslCommand {
         Container runtime for setup-dev-stack: podman (default) or docker.
     .PARAMETER ClaudeCode
         Also install Claude Code, for setup-dev-stack.
+    .PARAMETER VarsFile
+        YAML file with extra dev-stack role variables, for setup-dev-stack.
     .PARAMETER Distros
         Optional pre-fetched list of distributions (used by the TUI to avoid re-fetching).
     #>
@@ -1005,6 +1011,7 @@ function Invoke-WslCommand {
         [ValidateSet("podman", "docker")]
         [string]$Runtime = "podman",
         [switch]$ClaudeCode,
+        [string]$VarsFile = "",
         [PSCustomObject[]]$Distros = $null
     )
 
@@ -1037,7 +1044,7 @@ function Invoke-WslCommand {
             Invoke-SetupCa -DistroName $Name -Url $Url -Subject $Subject -Remove:$Remove -Distros $Distros
         }
         "setup-dev-stack" {
-            Invoke-SetupDevStack -DistroName $Name -Runtime $Runtime -ClaudeCode:$ClaudeCode -Username $Username -Distros $Distros
+            Invoke-SetupDevStack -DistroName $Name -Runtime $Runtime -ClaudeCode:$ClaudeCode -Username $Username -VarsFile $VarsFile -Distros $Distros
         }
         "sync-ssh-config" {
             Invoke-SyncSshConfig -DistroName $Name -Distros $Distros

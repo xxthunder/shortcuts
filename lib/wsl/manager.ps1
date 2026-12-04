@@ -184,7 +184,8 @@ function Invoke-WslManager {
         [switch]$Remove,
         [ValidateSet("podman", "docker")]
         [string]$Runtime = "podman",
-        [switch]$ClaudeCode
+        [switch]$ClaudeCode,
+        [string]$VarsFile = ""
     )
 
     Assert-WslDrivePath -Path $PSScriptRoot
@@ -195,5 +196,5 @@ function Invoke-WslManager {
         return
     }
 
-    Invoke-WslCommand -Command $Command -Name $Name -TargetName $TargetName -Username $Username -Password $Password -Url $Url -Subject $Subject -Remove:$Remove -Runtime $Runtime -ClaudeCode:$ClaudeCode
+    Invoke-WslCommand -Command $Command -Name $Name -TargetName $TargetName -Username $Username -Password $Password -Url $Url -Subject $Subject -Remove:$Remove -Runtime $Runtime -ClaudeCode:$ClaudeCode -VarsFile $VarsFile
 }
