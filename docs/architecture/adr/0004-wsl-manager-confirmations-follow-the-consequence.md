@@ -3,6 +3,7 @@
 ```{decision} wsl-manager confirmations follow the consequence of the step
 :id: ADR-0004
 :status: Accepted
+:constrains: REQ_WSL_CONFIRM
 ```
 
 **Status**: Accepted
