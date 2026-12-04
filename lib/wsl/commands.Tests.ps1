@@ -533,6 +533,34 @@ Describe "Invoke-WslCommand" {
             }
         }
 
+        It "Should pass -VarsFile through 'setup-dev-stack'" {
+            # Arrange
+            Mock Write-Host {}
+            Mock Install-WslDevStack { $true }
+
+            # Act
+            Invoke-WslCommand -Command "setup-dev-stack" -Name "d" -VarsFile "C:\v.yml"
+
+            # Assert
+            Should -Invoke Install-WslDevStack -Times 1 -Exactly -ParameterFilter {
+                $VarsFile -eq "C:\v.yml"
+            }
+        }
+
+        It "Should pass no VarsFile without -VarsFile" {
+            # Arrange
+            Mock Write-Host {}
+            Mock Install-WslDevStack { $true }
+
+            # Act
+            Invoke-WslCommand -Command "setup-dev-stack" -Name "d"
+
+            # Assert
+            Should -Invoke Install-WslDevStack -Times 1 -Exactly -ParameterFilter {
+                -not $VarsFile
+            }
+        }
+
         It "Should reject the removed command '<Removed>'" -ForEach @(
             @{ Removed = "setup-docker" }
             @{ Removed = "setup-podman" }

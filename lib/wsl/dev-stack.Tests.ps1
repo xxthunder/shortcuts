@@ -297,6 +297,103 @@ Describe "Install-WslDevStack" {
         }
     }
 
+    Context "Vars file" {
+        BeforeEach {
+            $script:varsDevStackArgs = { @($script:scriptArgs["setup-dev-stack.sh"]) | Where-Object { $_ -like "*--vars-file=*" } }
+        }
+
+        It "Should pass the vars file as one --vars-file argument for '<Name>'" -ForEach @(
+            @{ Name = 'vars.yml' }
+            @{ Name = 'Ann Lee\vars.yml' }
+            @{ Name = 'o''brien$x\vars.yml' }
+        ) {
+            # Arrange: a real vars file in $TestDrive
+            $file = Join-Path $TestDrive $Name
+            New-Item -ItemType Directory -Path (Split-Path -Parent $file) -Force | Out-Null
+            Set-Content -Path $file -Value "x: 1"
+            $expected = "'--vars-file=" + (ConvertTo-WslMountPath -Path $file).Replace("'", "''") + "'"
+
+            # Act
+            Install-WslDevStack -DistroName "Debian" -VarsFile $file -Confirm:$false | Out-Null
+
+            # Assert
+            $found = @(& $script:varsDevStackArgs)
+            $found.Count | Should -Be 1
+            $found[0] | Should -BeExactly $expected
+        }
+
+        It "Should resolve a relative -VarsFile against the current folder" {
+            # Arrange
+            $file = Join-Path $TestDrive "vars.yml"
+            Set-Content -Path $file -Value "x: 1"
+            $expected = "'--vars-file=" + (ConvertTo-WslMountPath -Path $file).Replace("'", "''") + "'"
+
+            # Act
+            Push-Location $TestDrive
+            try { Install-WslDevStack -DistroName "Debian" -VarsFile '.\vars.yml' -Confirm:$false | Out-Null }
+            finally { Pop-Location }
+
+            # Assert
+            $found = @(& $script:varsDevStackArgs)
+            $found.Count | Should -Be 1
+            $found[0] | Should -BeExactly $expected
+        }
+
+        It "Should throw '<Name>' before anything changes" -ForEach @(
+            @{ Name = "a missing file"; Leaf = "missing.yml" }
+            @{ Name = "a folder"; Leaf = "" }
+        ) {
+            # Arrange
+            $path = if ($Leaf) { Join-Path $TestDrive $Leaf } else { $TestDrive }
+
+            # Act
+            $message = try { Install-WslDevStack -DistroName "Debian" -VarsFile $path -Confirm:$false; "" } catch { $_.Exception.Message }
+
+            # Assert
+            $message | Should -BeLike "*vars file*not found*"
+            $message | Should -BeLike "*$path*"
+            Should -Invoke Set-WslConf -Times 0 -Exactly
+            Should -Invoke Stop-WslDistro -Times 0 -Exactly
+            Should -Invoke Invoke-WslDistroScript -Times 0 -Exactly
+        }
+
+        It "Should throw for a missing vars file also with -WhatIf" {
+            # Arrange
+            $path = Join-Path $TestDrive "missing.yml"
+
+            # Act
+            $act = { Install-WslDevStack -DistroName "Debian" -VarsFile $path -WhatIf }
+
+            # Assert
+            $act | Should -Throw "*vars file*not found*"
+            Should -Invoke Invoke-WslDistroScript -Times 0 -Exactly
+        }
+
+        It "Should throw the drive message for a UNC -VarsFile" {
+            # Arrange: a path on the WSL share
+            $path = '\\wsl.localhost\Debian\home\x.yml'
+
+            # Act
+            $act = { Install-WslDevStack -DistroName "Debian" -VarsFile $path -Confirm:$false }
+
+            # Assert
+            $act | Should -Throw "*must run from a Windows drive*"
+            Should -Invoke Set-WslConf -Times 0 -Exactly
+            Should -Invoke Stop-WslDistro -Times 0 -Exactly
+            Should -Invoke Invoke-WslDistroScript -Times 0 -Exactly
+        }
+
+        It "Should pass no --vars-file argument without -VarsFile" {
+            # Arrange: the mocks in BeforeEach let both scripts succeed
+
+            # Act
+            Install-WslDevStack -DistroName "Debian" -Confirm:$false | Out-Null
+
+            # Assert
+            @(& $script:varsDevStackArgs).Count | Should -Be 0
+        }
+    }
+
     Context "-WhatIf" {
         It "Should return false and run no script" {
             $result = Install-WslDevStack -DistroName "Debian" -WhatIf
