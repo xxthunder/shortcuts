@@ -12,6 +12,7 @@ dependencies = [
   "furo",
   "sphinx-codelinks>=2.2.0",
   "sphinx-test-reports",
+  "sphinx-needs-trace>=0.1.0",
 ]
 
 [dependency-groups]

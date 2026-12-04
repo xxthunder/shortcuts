@@ -16,6 +16,7 @@ copyright = author
 extensions = [
     "myst_parser",
     "sphinx_needs",
+    "sphinx_needs_trace",
     "sphinx_codelinks",
     "sphinx_test_reports",
 ]
