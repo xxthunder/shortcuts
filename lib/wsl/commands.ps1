@@ -32,6 +32,12 @@ $script:WslSkipContinuePause = $false
 
 #region Functions
 
+<#
+@need impl: Show-WslDistroTable
+:id: IMPL_WSL_SHOW_WSLDISTROTABLE
+:implements: REQ_WSL_TABLE
+@endneed
+#>
 function Show-WslDistroTable {
     <#
     .SYNOPSIS
@@ -90,6 +96,12 @@ function Show-WslDistroTable {
     $tableData | Format-SpectreTable -Border Rounded -Color Cyan -Title $title -AllowMarkup -Expand
 }
 
+<#
+@need impl: Select-WslDistro
+:id: IMPL_WSL_SELECT_WSLDISTRO
+:implements: REQ_WSL_CLI_DISTRO, REQ_WSL_NO_PROMPT, REQ_WSL_PICKER
+@endneed
+#>
 function Select-WslDistro {
     <#
     .SYNOPSIS
@@ -169,6 +181,12 @@ function Select-WslDistro {
     return $Selection
 }
 
+<#
+@need impl: Confirm-DestructiveAction
+:id: IMPL_WSL_CONFIRM_DESTRUCTIVEACTION
+:implements: REQ_WSL_CONFIRM, REQ_WSL_NO_PROMPT
+@endneed
+#>
 function Confirm-DestructiveAction {
     <#
     .SYNOPSIS
@@ -1033,6 +1051,12 @@ function Invoke-UpdateWsl {
     }
 }
 
+<#
+@need impl: Invoke-WslCommand
+:id: IMPL_WSL_INVOKE_WSLCOMMAND
+:implements: REQ_WSL_CLI_COMMAND, REQ_WSL_MENU_LOOP
+@endneed
+#>
 function Invoke-WslCommand {
     <#
     .SYNOPSIS

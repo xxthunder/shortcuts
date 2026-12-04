@@ -14,6 +14,12 @@ param()
 
 . "$PSScriptRoot\spectre.ps1"
 
+<#
+@need impl: Get-WslManagerPanel
+:id: IMPL_WSL_GET_WSLMANAGERPANEL
+:implements: REQ_WSL_MENU
+@endneed
+#>
 function Get-WslManagerPanel {
     <#
     .SYNOPSIS
@@ -44,6 +50,12 @@ function Get-WslManagerPanel {
         Format-SpectrePanel -Header "[bold deepskyblue1]WSL Manager[/]" -Border Rounded -Color DarkBlue -Expand
 }
 
+<#
+@need impl: Show-WslMenu
+:id: IMPL_WSL_SHOW_WSLMENU
+:implements: REQ_WSL_MENU
+@endneed
+#>
 function Show-WslMenu {
     <#
     .SYNOPSIS
@@ -90,6 +102,12 @@ function Show-WslMenu {
     return $menuChoices[$selection]
 }
 
+<#
+@need impl: Start-InteractiveMode
+:id: IMPL_WSL_START_INTERACTIVEMODE
+:implements: REQ_WSL_NO_PROMPT, REQ_WSL_MENU, REQ_WSL_TABLE, REQ_WSL_MENU_LOOP
+@endneed
+#>
 function Start-InteractiveMode {
     <#
     .SYNOPSIS
@@ -159,6 +177,12 @@ function Start-InteractiveMode {
     return $true
 }
 
+<#
+@need impl: Invoke-WslManager
+:id: IMPL_WSL_INVOKE_WSLMANAGER
+:implements: REQ_WSL_DRIVE_PATH, REQ_WSL_WSL2, REQ_WSL_CLI_COMMAND, REQ_WSL_MENU
+@endneed
+#>
 function Invoke-WslManager {
     <#
     .SYNOPSIS

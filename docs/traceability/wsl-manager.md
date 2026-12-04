@@ -27,3 +27,7 @@ Where each [wsl-manager requirement](../requirements/wsl-manager.md) is implemen
 ```{src-trace}
 :project: wsl-manager-tests
 ```
+
+```{src-trace}
+:project: wsl-manager-wrapper-tests
+```

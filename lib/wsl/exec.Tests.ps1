@@ -18,14 +18,45 @@ AfterAll {
 
 Describe "Invoke-WslDistroCommand" {
     Context "When distribution does not exist" {
+        <#
+        @need test: Invoke-WslDistroCommand.When distribution does not exist.Should throw an error
+        :id: TEST_WSL_DISTRO_COMMAND_UNKNOWN_DISTRO_THROWS
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
         It "Should throw an error" {
             Mock Assert-WslDistroExists { throw "Distribution '$DistroName' does not exist. Installed distributions: Ubuntu, Alpine" }
 
             { Invoke-WslDistroCommand -DistroName "Debian" -Command "echo test" } | Should -Throw "*does not exist*"
         }
+
+        <#
+        @need test: Invoke-WslDistroCommand.When distribution does not exist.Should run nothing when the distribution does not exist
+        :id: TEST_WSL_DISTRO_COMMAND_CHECKS_DISTRO_FIRST
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
+        It "Should run nothing when the distribution does not exist" {
+            # Arrange
+            Mock Assert-WslDistroExists { throw "Distribution '$DistroName' does not exist." }
+            Mock Invoke-CommandLine { }
+
+            # Act
+            $act = { Invoke-WslDistroCommand -DistroName "Debian" -Command "echo test" }
+
+            # Assert
+            $act | Should -Throw "*does not exist*"
+            Should -Invoke Invoke-CommandLine -Times 0 -Exactly
+        }
     }
 
     Context "When executing valid command" {
+        <#
+        @need test: Invoke-WslDistroCommand.When executing valid command.Should execute command with correct wsl parameters
+        :id: TEST_WSL_DISTRO_COMMAND_RUNS_THROUGH_BASH
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
         It "Should execute command with correct wsl parameters" {
 
             Mock Assert-WslDistroExists { }
@@ -38,6 +69,12 @@ Describe "Invoke-WslDistroCommand" {
             }
         }
 
+        <#
+        @need test: Invoke-WslDistroCommand.When executing valid command.Should pass StopAtError parameter to Invoke-CommandLine
+        :id: TEST_WSL_DISTRO_COMMAND_PASSES_ALLOWED_FAILURE
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
         It "Should pass StopAtError parameter to Invoke-CommandLine" {
 
             Mock Assert-WslDistroExists { }
@@ -162,6 +199,12 @@ Describe "Invoke-WslDistroCommand" {
     }
 
     Context "When command fails" {
+        <#
+        @need test: Invoke-WslDistroCommand.When command fails.Should throw when StopAtError is true and command fails
+        :id: TEST_WSL_DISTRO_COMMAND_FAILURE_THROWS
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
         It "Should throw when StopAtError is true and command fails" {
 
             Mock Assert-WslDistroExists { }
@@ -170,12 +213,36 @@ Describe "Invoke-WslDistroCommand" {
             { Invoke-WslDistroCommand -DistroName "Debian" -Command "false" -StopAtError $true } | Should -Throw "*Command failed*"
         }
 
+        <#
+        @need test: Invoke-WslDistroCommand.When command fails.Should not throw when StopAtError is false and command fails
+        :id: TEST_WSL_DISTRO_COMMAND_ALLOWED_FAILURE_CONTINUES
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
         It "Should not throw when StopAtError is false and command fails" {
 
             Mock Assert-WslDistroExists { }
             Mock Invoke-CommandLine { }
 
             { Invoke-WslDistroCommand -DistroName "Debian" -Command "false" -StopAtError $false } | Should -Not -Throw
+        }
+
+        <#
+        @need test: Invoke-WslDistroCommand.When command fails.Should pass StopAtError true by default
+        :id: TEST_WSL_DISTRO_COMMAND_STOPS_BY_DEFAULT
+        :tests: REQ_WSL_DISTRO_COMMAND
+        @endneed
+        #>
+        It "Should pass StopAtError true by default" {
+            # Arrange
+            Mock Assert-WslDistroExists { }
+            Mock Invoke-CommandLine { }
+
+            # Act
+            Invoke-WslDistroCommand -DistroName "Debian" -Command "false"
+
+            # Assert
+            Should -Invoke Invoke-CommandLine -Times 1 -Exactly -ParameterFilter { $StopAtError -eq $true }
         }
     }
 
@@ -191,6 +258,18 @@ Describe "Invoke-WslDistroCommand" {
 }
 
 Describe "Assert-WslDrivePath" {
+    <#
+    @need test: Assert-WslDrivePath.Should accept the drive path 'C:/repo/lib/wsl'
+    :id: TEST_WSL_DRIVE_PATH_ACCEPTS_UPPER_DRIVE
+    :tests: REQ_WSL_DRIVE_PATH
+    @endneed
+    #>
+    <#
+    @need test: Assert-WslDrivePath.Should accept the drive path 'd:/x'
+    :id: TEST_WSL_DRIVE_PATH_ACCEPTS_LOWER_DRIVE
+    :tests: REQ_WSL_DRIVE_PATH
+    @endneed
+    #>
     It "Should accept the drive path '<Path>'" -ForEach @(
         @{ Path = 'C:\repo\lib\wsl' }
         @{ Path = 'd:\x' }
@@ -198,6 +277,24 @@ Describe "Assert-WslDrivePath" {
         { Assert-WslDrivePath -Path $Path } | Should -Not -Throw
     }
 
+    <#
+    @need test: Assert-WslDrivePath.Should throw for the path '//wsl.localhost/deb-dev/home/u/repo/lib/wsl' and name the path
+    :id: TEST_WSL_DRIVE_PATH_REFUSES_WSL_LOCALHOST
+    :tests: REQ_WSL_DRIVE_PATH
+    @endneed
+    #>
+    <#
+    @need test: Assert-WslDrivePath.Should throw for the path '//wsl$/deb-dev/repo' and name the path
+    :id: TEST_WSL_DRIVE_PATH_REFUSES_WSL_DOLLAR
+    :tests: REQ_WSL_DRIVE_PATH
+    @endneed
+    #>
+    <#
+    @need test: Assert-WslDrivePath.Should throw for the path '//server/share/repo' and name the path
+    :id: TEST_WSL_DRIVE_PATH_REFUSES_UNC_SHARE
+    :tests: REQ_WSL_DRIVE_PATH
+    @endneed
+    #>
     It "Should throw for the path '<Path>' and name the path" -ForEach @(
         @{ Path = '\\wsl.localhost\deb-dev\home\u\repo\lib\wsl' }
         @{ Path = '\\wsl$\deb-dev\repo' }

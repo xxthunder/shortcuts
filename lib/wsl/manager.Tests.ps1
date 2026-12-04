@@ -56,6 +56,12 @@ Describe "Get-WslManagerPanel" {
         Mock Format-SpectrePanel { "mocked-panel" }
     }
 
+    <#
+    @need test: Get-WslManagerPanel.Should wrap content in an expanded panel with WSL Manager header and dark blue border
+    :id: TEST_WSL_MENU_PANEL_HEADER
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should wrap content in an expanded panel with WSL Manager header and dark blue border" {
         Get-WslManagerPanel -DistroContent "mocked-table"
 
@@ -67,6 +73,12 @@ Describe "Get-WslManagerPanel" {
 }
 
 Describe "Show-WslMenu" {
+    <#
+    @need test: Show-WslMenu.Should call Read-SpectreSelection with menu choices
+    :id: TEST_WSL_MENU_SEARCHABLE_CHOICES
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should call Read-SpectreSelection with menu choices" {
         Mock Read-SpectreSelection { "Quit" }
 
@@ -85,6 +97,12 @@ Describe "Show-WslMenu" {
         }
     }
 
+    <#
+    @need test: Show-WslMenu.Should return command string for selected menu option
+    :id: TEST_WSL_MENU_MAPS_ENTRY_TO_COMMAND
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should return command string for selected menu option" {
         Mock Read-SpectreSelection { "Setup dev stack (Ansible)" }
 
@@ -93,6 +111,24 @@ Describe "Show-WslMenu" {
         $result | Should -Be "setup-dev-stack"
     }
 
+    <#
+    @need test: Show-WslMenu.Should no longer offer 'Setup Docker'
+    :id: TEST_WSL_MENU_NO_SETUP_DOCKER
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    <#
+    @need test: Show-WslMenu.Should no longer offer 'Setup Podman'
+    :id: TEST_WSL_MENU_NO_SETUP_PODMAN
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    <#
+    @need test: Show-WslMenu.Should no longer offer 'Setup DevPod'
+    :id: TEST_WSL_MENU_NO_SETUP_DEVPOD
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should no longer offer '<Label>'" -ForEach @(
         @{ Label = "Setup Docker" }
         @{ Label = "Setup Podman" }
@@ -105,6 +141,12 @@ Describe "Show-WslMenu" {
         Should -Invoke Read-SpectreSelection -Times 1 -ParameterFilter { @($Choices) -notcontains $Label }
     }
 
+    <#
+    @need test: Show-WslMenu.Should offer exactly one 'Setup dev stack (Ansible)' entry
+    :id: TEST_WSL_MENU_ONE_DEV_STACK_ENTRY
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should offer exactly one 'Setup dev stack (Ansible)' entry" {
         Mock Read-SpectreSelection { "Quit" }
 
@@ -115,7 +157,13 @@ Describe "Show-WslMenu" {
         }
     }
 
-    It "Should group the distribution entries first, in the documented order, mapping 'Start distribution' to 'shell'" {
+    <#
+    @need test: Show-WslMenu.Should group the distribution entries first in the documented order and map 'Start distribution' to 'shell'
+    :id: TEST_WSL_MENU_DISTRO_ENTRIES_FIRST
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    It "Should group the distribution entries first in the documented order and map 'Start distribution' to 'shell'" {
         Mock Read-SpectreSelection { "Start distribution" }
 
         $result = Show-WslMenu
@@ -133,6 +181,12 @@ Describe "Show-WslMenu" {
         }
     }
 
+    <#
+    @need test: Show-WslMenu.Should map 'Compact distribution' to 'compact'
+    :id: TEST_WSL_MENU_MAPS_COMPACT
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should map 'Compact distribution' to 'compact'" {
         # Arrange
         Mock Read-SpectreSelection { "Compact distribution" }
@@ -144,7 +198,13 @@ Describe "Show-WslMenu" {
         $result | Should -Be "compact"
     }
 
-    It "Should offer 'Refresh list' immediately before 'Quit', mapped to 'refresh'" {
+    <#
+    @need test: Show-WslMenu.Should offer 'Refresh list' immediately before 'Quit' mapped to 'refresh'
+    :id: TEST_WSL_MENU_REFRESH_BEFORE_QUIT
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    It "Should offer 'Refresh list' immediately before 'Quit' mapped to 'refresh'" {
         Mock Read-SpectreSelection { "Refresh list" }
 
         $result = Show-WslMenu
@@ -156,7 +216,13 @@ Describe "Show-WslMenu" {
         }
     }
 
-    It "Should offer 'Update WSL' right before 'Shutdown WSL', mapped to 'update-wsl'" {
+    <#
+    @need test: Show-WslMenu.Should offer 'Update WSL' right before 'Shutdown WSL' mapped to 'update-wsl'
+    :id: TEST_WSL_MENU_UPDATE_WSL_BEFORE_SHUTDOWN
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    It "Should offer 'Update WSL' right before 'Shutdown WSL' mapped to 'update-wsl'" {
         Mock Read-SpectreSelection { "Update WSL" }
 
         $result = Show-WslMenu
@@ -169,7 +235,13 @@ Describe "Show-WslMenu" {
         }
     }
 
-    It "Should offer 'Setup CA certificates (corporate)' right before 'Setup proxy (corporate)', mapped to 'setup-ca'" {
+    <#
+    @need test: Show-WslMenu.Should offer 'Setup CA certificates (corporate)' right before 'Setup proxy (corporate)' mapped to 'setup-ca'
+    :id: TEST_WSL_MENU_SETUP_CA_BEFORE_PROXY
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    It "Should offer 'Setup CA certificates (corporate)' right before 'Setup proxy (corporate)' mapped to 'setup-ca'" {
         Mock Read-SpectreSelection { "Setup CA certificates (corporate)" }
 
         $result = Show-WslMenu
@@ -182,6 +254,37 @@ Describe "Show-WslMenu" {
         }
     }
 
+    <#
+    @need test: Show-WslMenu.Should offer the 17 entries in the documented order
+    :id: TEST_WSL_MENU_DOCUMENTED_ORDER
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
+    It "Should offer the 17 entries in the documented order" {
+        # Arrange
+        Mock Read-SpectreSelection { "Quit" }
+        $documented = @(
+            "Start distribution", "Stop distribution", "Install new distribution", "Clone distribution",
+            "Update distribution", "Compact distribution", "Remove distribution", "Setup user account", "Setup dev stack (Ansible)",
+            "Sync SSH config", "Setup CA certificates (corporate)", "Setup proxy (corporate)", "Update WSL",
+            "Shutdown WSL", "Configure .wslconfig defaults", "Refresh list", "Quit"
+        )
+
+        # Act
+        Show-WslMenu
+
+        # Assert
+        Should -Invoke Read-SpectreSelection -Times 1 -Exactly -ParameterFilter {
+            (@($Choices) -join "|") -ceq ($documented -join "|")
+        }
+    }
+
+    <#
+    @need test: Show-WslMenu.Should show every entry on one page
+    :id: TEST_WSL_MENU_FITS_ONE_PAGE
+    :tests: REQ_WSL_MENU
+    @endneed
+    #>
     It "Should show every entry on one page" {
         Mock Read-SpectreSelection { "Quit" }
 
@@ -190,6 +293,12 @@ Describe "Show-WslMenu" {
         Should -Invoke Read-SpectreSelection -ParameterFilter { $PageSize -ge @($Choices).Count }
     }
 
+    <#
+    @need test: Show-WslMenu.Should return 'quit' when Quit is selected
+    :id: TEST_WSL_MENU_LOOP_QUIT_ENTRY
+    :tests: REQ_WSL_MENU_LOOP
+    @endneed
+    #>
     It "Should return 'quit' when Quit is selected" {
         Mock Read-SpectreSelection { "Quit" }
 
@@ -198,6 +307,12 @@ Describe "Show-WslMenu" {
         $result | Should -Be "quit"
     }
 
+    <#
+    @need test: Show-WslMenu.Should return null when user cancels with Ctrl+C
+    :id: TEST_WSL_MENU_LOOP_CTRL_C_ENTRY
+    :tests: REQ_WSL_MENU_LOOP
+    @endneed
+    #>
     It "Should return null when user cancels with Ctrl+C" {
         Mock Read-SpectreSelection { $null }
 
@@ -209,6 +324,12 @@ Describe "Show-WslMenu" {
 
 Describe "Start-InteractiveMode" {
     Context "When in CI environment" {
+        <#
+        @need test: Start-InteractiveMode.When in CI environment.Should display message and exit
+        :id: TEST_WSL_NO_PROMPT_MENU_REFUSED
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
         It "Should display message and exit" {
             Mock Test-RunningInCIorTestEnvironment { $true }
             Mock Write-Host {}
@@ -217,6 +338,27 @@ Describe "Start-InteractiveMode" {
 
             $result | Should -Be $false
             Should -Invoke Write-Host -ParameterFilter { $Object -like "*Interactive mode*not available*" }
+        }
+
+        <#
+        @need test: Start-InteractiveMode.When in CI environment.Should refuse the menu and hint to use command arguments
+        :id: TEST_WSL_NO_PROMPT_MENU_HINT
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
+        It "Should refuse the menu and hint to use command arguments" {
+            # Arrange
+            Mock Test-RunningInCIorTestEnvironment { $true }
+            Mock Write-WarningMsg {}
+            Mock Show-WslMenu {}
+
+            # Act
+            $result = Start-InteractiveMode
+
+            # Assert
+            $result | Should -Be $false
+            Should -Invoke Write-WarningMsg -ParameterFilter { $Message -like "*command-line arguments*" }
+            Should -Invoke Show-WslMenu -Times 0 -Exactly
         }
     }
 
@@ -228,6 +370,12 @@ Describe "Start-InteractiveMode" {
             Mock Get-WslManagerPanel {}
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should exit when user selects Quit
+        :id: TEST_WSL_MENU_LOOP_QUIT_ENDS
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should exit when user selects Quit" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -238,6 +386,12 @@ Describe "Start-InteractiveMode" {
             $result | Should -Be $true
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should exit when user cancels with Ctrl+C
+        :id: TEST_WSL_MENU_LOOP_CTRL_C_ENDS
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should exit when user cancels with Ctrl+C" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -248,6 +402,12 @@ Describe "Start-InteractiveMode" {
             $result | Should -Be $true
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should build single manager panel with distro content
+        :id: TEST_WSL_MENU_PANEL_WITH_TABLE
+        :tests: REQ_WSL_MENU
+        @endneed
+        #>
         It "Should build single manager panel with distro content" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -272,6 +432,12 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Out-SpectreHost -Times 1 -Exactly -ParameterFilter { $Data -eq "mocked-panel" }
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should pause for Enter after a command completes
+        :id: TEST_WSL_MENU_LOOP_WAITS_FOR_ENTER
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should pause for Enter after a command completes" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -288,6 +454,12 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Read-Host -ParameterFilter { $Prompt -like "*Press Enter*" } -Times 1
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should return straight to the menu when the picker went back
+        :id: TEST_WSL_MENU_LOOP_NO_PAUSE_ON_BACK
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should return straight to the menu when the picker went back" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -304,6 +476,12 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Read-Host -ParameterFilter { $Prompt -like "*Press Enter*" } -Times 0
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should reset the went-back flag before each command
+        :id: TEST_WSL_MENU_LOOP_RESETS_BACK_FLAG
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should reset the went-back flag before each command" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
@@ -375,6 +553,12 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Invoke-WslCommand -ParameterFilter { $Command -eq "setup-proxy" } -Times 1
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should fetch distro list once per loop and pass it to Invoke-WslCommand
+        :id: TEST_WSL_MENU_LOOP_FRESH_LIST
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should fetch distro list once per loop and pass it to Invoke-WslCommand" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             $mockDistros = @(
@@ -395,6 +579,12 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Invoke-WslCommand -ParameterFilter { $Command -eq "terminate" -and $null -ne $Distros } -Times 1
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should handle Get-WslDistroList errors gracefully
+        :id: TEST_WSL_TABLE_LIST_ERROR_SHOWN
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should handle Get-WslDistroList errors gracefully" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList { throw "WSL service not available" } -ParameterFilter { $Detailed }
@@ -406,6 +596,33 @@ Describe "Start-InteractiveMode" {
             Should -Invoke Write-ErrorMsg -ParameterFilter { $Message -like "*WSL service not available*" }
         }
 
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should show Could not load distributions in the panel and still offer the menu
+        :id: TEST_WSL_TABLE_COULD_NOT_LOAD
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
+        It "Should show Could not load distributions in the panel and still offer the menu" {
+            # Arrange
+            Mock Test-RunningInCIorTestEnvironment { $false }
+            Mock Get-WslDistroList { throw "WSL service not available" } -ParameterFilter { $Detailed }
+            Mock Write-ErrorMsg {}
+            Mock Show-WslMenu { "quit" }
+
+            # Act
+            Start-InteractiveMode
+
+            # Assert
+            Should -Invoke Get-WslManagerPanel -Times 1 -Exactly -ParameterFilter { $DistroContent -like "*Could not load distributions.*" }
+            Should -Invoke Show-WslMenu -Times 1 -Exactly
+        }
+
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should handle Invoke-WslCommand errors gracefully
+        :id: TEST_WSL_MENU_LOOP_COMMAND_ERROR_SHOWN
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should handle Invoke-WslCommand errors gracefully" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Get-WslDistroList {
@@ -424,6 +641,33 @@ Describe "Start-InteractiveMode" {
 
             Should -Invoke Write-ErrorMsg -ParameterFilter { $Message -like "*Command failed*" }
         }
+
+        <#
+        @need test: Start-InteractiveMode.When running interactively.Should show the error of a failed command and return to the menu
+        :id: TEST_WSL_MENU_LOOP_STAYS_AFTER_ERROR
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
+        It "Should show the error of a failed command and return to the menu" {
+            # Arrange
+            Mock Test-RunningInCIorTestEnvironment { $false }
+            Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
+            Mock Write-ErrorMsg {}
+            Mock Invoke-WslCommand { throw "Command failed" }
+            $script:callCount = 0
+            Mock Show-WslMenu {
+                $script:callCount++
+                if ($script:callCount -eq 1) { "update" }
+                else { "quit" }
+            }
+
+            # Act
+            Start-InteractiveMode
+
+            # Assert
+            Should -Invoke Write-ErrorMsg -Times 1 -Exactly -ParameterFilter { $Message -like "*Command failed*" }
+            Should -Invoke Show-WslMenu -Times 2 -Exactly
+        }
     }
 }
 
@@ -432,7 +676,52 @@ Describe "Invoke-WslManager" {
         Mock Assert-Wsl2Installed { }
     }
 
+    <#
+    @need test: Invoke-WslManager.Should accept the same commands and runtimes in the script as in the library
+    :id: TEST_WSL_CLI_COMMAND_SCRIPT_SETS_MATCH
+    :tests: REQ_WSL_CLI_COMMAND
+    @endneed
+    #>
+    It "Should accept the same commands and runtimes in the script as in the library" {
+        # Arrange
+        # Parse the script instead of running it: a CLI user meets its ValidateSets first.
+        $scriptPath = Join-Path $PSScriptRoot '..\..\tools\wsl-manager\wsl-manager.ps1'
+        $tokens = $null; $errors = $null
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($scriptPath, [ref]$tokens, [ref]$errors)
+        $getScriptSet = {
+            param($ParameterName)
+            $parameter = $ast.ParamBlock.Parameters | Where-Object { $_.Name.VariablePath.UserPath -eq $ParameterName }
+            $attribute = $parameter.Attributes | Where-Object { $_.TypeName.Name -eq 'ValidateSet' }
+            @($attribute.PositionalArguments | ForEach-Object { $_.Value })
+        }
+        $getLibrarySet = {
+            param($ParameterName)
+            $attribute = (Get-Command Invoke-WslManager).Parameters[$ParameterName].Attributes |
+                Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+            @($attribute.ValidValues)
+        }
+
+        # Act
+        $scriptCommands = & $getScriptSet 'Command'
+        $scriptRuntimes = & $getScriptSet 'Runtime'
+        $libraryCommands = & $getLibrarySet 'Command'
+        $libraryRuntimes = & $getLibrarySet 'Runtime'
+
+        # Assert
+        $errors | Should -BeNullOrEmpty
+        $libraryCommands.Count | Should -BeGreaterThan 0
+        $libraryRuntimes.Count | Should -BeGreaterThan 0
+        $scriptCommands | Should -Be $libraryCommands
+        $scriptRuntimes | Should -Be $libraryRuntimes
+    }
+
     Context "When the library runs from a path WSL cannot map (SC-066a)" {
+        <#
+        @need test: Invoke-WslManager.When the library runs from a path WSL cannot map (SC-066a).Should check its library folder with Assert-WslDrivePath
+        :id: TEST_WSL_DRIVE_PATH_CHECKED_AT_START
+        :tests: REQ_WSL_DRIVE_PATH
+        @endneed
+        #>
         It "Should check its library folder with Assert-WslDrivePath" {
             Mock Invoke-UpdateWsl {}
 
@@ -441,6 +730,12 @@ Describe "Invoke-WslManager" {
             Should -Invoke Assert-WslDrivePath -Times 1 -Exactly -ParameterFilter { $Path -eq $PSScriptRoot }
         }
 
+        <#
+        @need test: Invoke-WslManager.When the library runs from a path WSL cannot map (SC-066a).Should stop before it checks WSL or dispatches a command when the check throws
+        :id: TEST_WSL_DRIVE_PATH_STOPS_BEFORE_COMMAND
+        :tests: REQ_WSL_DRIVE_PATH
+        @endneed
+        #>
         It "Should stop before it checks WSL or dispatches a command when the check throws" {
             Mock Assert-WslDrivePath { throw "wsl-manager must run from a Windows drive" }
             Mock Invoke-UpdateWsl {}
@@ -451,6 +746,12 @@ Describe "Invoke-WslManager" {
             Should -Invoke Invoke-UpdateWsl -Times 0 -Exactly
         }
 
+        <#
+        @need test: Invoke-WslManager.When the library runs from a path WSL cannot map (SC-066a).Should stop before interactive mode starts when the check throws
+        :id: TEST_WSL_DRIVE_PATH_STOPS_BEFORE_MENU
+        :tests: REQ_WSL_DRIVE_PATH
+        @endneed
+        #>
         It "Should stop before interactive mode starts when the check throws" {
             Mock Assert-WslDrivePath { throw "wsl-manager must run from a Windows drive" }
             Mock Start-InteractiveMode {}
@@ -462,16 +763,157 @@ Describe "Invoke-WslManager" {
     }
 
     Context "When WSL 2 is not available" {
+        <#
+        @need test: Invoke-WslManager.When WSL 2 is not available.Should throw for any command when Assert-Wsl2Installed fails
+        :id: TEST_WSL_WSL2_STOPS_COMMAND
+        :tests: REQ_WSL_WSL2
+        @endneed
+        #>
         It "Should throw for any command when Assert-Wsl2Installed fails" {
             Mock Assert-Wsl2Installed { throw "WSL is not installed. Please install WSL first." }
 
             { Invoke-WslManager -Command "list" } | Should -Throw "*WSL is not installed*"
         }
 
+        <#
+        @need test: Invoke-WslManager.When WSL 2 is not available.Should throw for interactive mode when Assert-Wsl2Installed fails
+        :id: TEST_WSL_WSL2_STOPS_MENU
+        :tests: REQ_WSL_WSL2
+        @endneed
+        #>
         It "Should throw for interactive mode when Assert-Wsl2Installed fails" {
             Mock Assert-Wsl2Installed { throw "WSL 2 is required but only WSL 1 was detected. Please upgrade: wsl --update" }
 
             { Invoke-WslManager } | Should -Throw "*WSL 2 is required*"
+        }
+    }
+
+    Context "When a command is given as the first argument" {
+        <#
+        @need test: Invoke-WslManager.When a command is given as the first argument.Should run the command without the menu
+        :id: TEST_WSL_CLI_COMMAND_RUNS_WITHOUT_MENU
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should run the command without the menu" {
+            # Arrange
+            Mock Invoke-WslCommand {}
+            Mock Start-InteractiveMode {}
+            Mock Show-WslMenu {}
+
+            # Act
+            Invoke-WslManager list
+
+            # Assert
+            Should -Invoke Invoke-WslCommand -Times 1 -Exactly -ParameterFilter { $Command -eq "list" }
+            Should -Invoke Start-InteractiveMode -Times 0 -Exactly
+            Should -Invoke Show-WslMenu -Times 0 -Exactly
+        }
+
+        <#
+        @need test: Invoke-WslManager.When a command is given as the first argument.Should accept exactly the 17 commands
+        :id: TEST_WSL_CLI_COMMAND_ACCEPTED_SET
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should accept exactly the 17 commands" {
+            # Arrange
+            $commands = @(
+                "list", "install", "shell", "clone", "remove", "update", "compact", "setup-user", "setup-proxy",
+                "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown",
+                "update-wsl", "configure-wsl"
+            )
+
+            # Act
+            $validateSet = (Get-Command Invoke-WslManager).Parameters["Command"].Attributes |
+                Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] }
+            $accepted = @($validateSet.ValidValues | Where-Object { $_ -ne "" })
+
+            # Assert
+            ($accepted -join "|") | Should -BeExactly ($commands -join "|")
+        }
+
+        <#
+        @need test: Invoke-WslManager.When a command is given as the first argument.Should refuse any other command before anything runs
+        :id: TEST_WSL_CLI_COMMAND_REFUSES_OTHER
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should refuse any other command before anything runs" {
+            # Arrange
+            Mock Invoke-WslCommand {}
+            Mock Start-InteractiveMode {}
+
+            # Act
+            $act = { Invoke-WslManager -Command "frobnicate" }
+
+            # Assert
+            $act | Should -Throw "*does not belong to the set*"
+            Should -Invoke Assert-WslDrivePath -Times 0 -Exactly
+            Should -Invoke Assert-Wsl2Installed -Times 0 -Exactly
+            Should -Invoke Invoke-WslCommand -Times 0 -Exactly
+            Should -Invoke Start-InteractiveMode -Times 0 -Exactly
+        }
+
+        <#
+        @need test: Invoke-WslManager.When a command is given as the first argument.Should refuse a runtime other than podman or docker before anything runs
+        :id: TEST_WSL_CLI_COMMAND_REFUSES_RUNTIME
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should refuse a runtime other than podman or docker before anything runs" {
+            # Arrange
+            Mock Invoke-WslCommand {}
+
+            # Act
+            $act = { Invoke-WslManager -Command "setup-dev-stack" -Name "Debian" -Runtime "containerd" }
+
+            # Assert
+            $act | Should -Throw "*does not belong to the set*"
+            Should -Invoke Assert-WslDrivePath -Times 0 -Exactly
+            Should -Invoke Assert-Wsl2Installed -Times 0 -Exactly
+            Should -Invoke Invoke-WslCommand -Times 0 -Exactly
+        }
+    }
+
+    Context "When the distribution given is not in the table" {
+        BeforeEach {
+            Mock Get-WslDistroList {
+                @(
+                    [PSCustomObject]@{ Name = "Debian"; State = "Running"; Version = 2; IsDefault = $true },
+                    [PSCustomObject]@{ Name = "Ubuntu"; State = "Stopped"; Version = 2; IsDefault = $false }
+                )
+            } -ParameterFilter { $Detailed }
+            Mock Write-Host {}
+            Mock Remove-WslDistro {}
+        }
+
+        <#
+        @need test: Invoke-WslManager.When the distribution given is not in the table.Should do nothing for an unknown name
+        :id: TEST_WSL_CLI_DISTRO_UNKNOWN_NAME_DOES_NOTHING
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
+        It "Should do nothing for an unknown name" {
+            # Act
+            Invoke-WslManager -Command "remove" -Name "Nope"
+
+            # Assert
+            Should -Invoke Remove-WslDistro -Times 0 -Exactly
+        }
+
+        <#
+        @need test: Invoke-WslManager.When the distribution given is not in the table.Should do nothing for a number out of range
+        :id: TEST_WSL_CLI_DISTRO_OUT_OF_RANGE_DOES_NOTHING
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
+        It "Should do nothing for a number out of range" {
+            # Act
+            Invoke-WslManager -Command "remove" -Name "3"
+
+            # Assert
+            Should -Invoke Remove-WslDistro -Times 0 -Exactly
         }
     }
 
@@ -486,6 +928,12 @@ Describe "Invoke-WslManager" {
     }
 
     Context "When called with 'list' argument" {
+        <#
+        @need test: Invoke-WslManager.When called with 'list' argument.Should call Show-WslDistroTable
+        :id: TEST_WSL_CLI_COMMAND_LIST_PRINTS_TABLE
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should call Show-WslDistroTable" {
             Mock Show-WslDistroTable {}
 
@@ -569,6 +1017,12 @@ Describe "Invoke-WslManager" {
             Should -Invoke Remove-WslDistro -Times 0
         }
 
+        <#
+        @need test: Invoke-WslManager.When called with 'remove' argument.Should warn and skip in CI when no name is provided
+        :id: TEST_WSL_NO_PROMPT_NO_NAME_DOES_NOTHING
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
         It "Should warn and skip in CI when no name is provided" {
             Mock Test-RunningInCIorTestEnvironment { $true }
             Mock Read-SpectreSelection { "Debian" }
@@ -677,6 +1131,12 @@ Describe "Invoke-WslManager" {
     }
 
     Context "When called without arguments" {
+        <#
+        @need test: Invoke-WslManager.When called without arguments.Should call Start-InteractiveMode
+        :id: TEST_WSL_MENU_STARTS_WITHOUT_COMMAND
+        :tests: REQ_WSL_MENU
+        @endneed
+        #>
         It "Should call Start-InteractiveMode" {
             Mock Start-InteractiveMode { $true }
 
@@ -1349,6 +1809,12 @@ Describe "Invoke-WslManager" {
             Should -Invoke Write-Host -ParameterFilter { $Object -like "*Opened terminal*Ubuntu*" }
         }
 
+        <#
+        @need test: Invoke-WslManager.When called with 'shell' argument.Should open nothing when the picker goes back
+        :id: TEST_WSL_PICKER_BACK_RUNS_NOTHING
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should open nothing when the picker goes back" {
             Mock Test-RunningInCIorTestEnvironment { $false }
             Mock Read-SpectreSelection { "Back to main menu" }
@@ -1389,6 +1855,12 @@ Describe "Invoke-WslManager" {
             }
         }
 
+        <#
+        @need test: Invoke-WslManager.When the TUI selects 'Refresh list'.Should redraw with a freshly fetched list and no continue pause
+        :id: TEST_WSL_MENU_LOOP_REFRESH_NO_PAUSE
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should redraw with a freshly fetched list and no continue pause" {
             Invoke-WslManager
 

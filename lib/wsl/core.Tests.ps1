@@ -17,6 +17,24 @@ AfterAll {
 }
 
 Describe "Test-WslInstalled" {
+    <#
+    @need test: Test-WslInstalled.Should return True when wsl.exe command exists
+    :id: TEST_WSL_WSL_FOUND_WHEN_COMMAND_EXISTS
+    :tests: REQ_WSL_WSL2
+    @endneed
+    #>
+    <#
+    @need test: Test-WslInstalled.Should return False when wsl.exe command does not exist
+    :id: TEST_WSL_WSL_MISSING_WHEN_NO_COMMAND
+    :tests: REQ_WSL_WSL2
+    @endneed
+    #>
+    <#
+    @need test: Test-WslInstalled.Should return False when Get-Command throws an error
+    :id: TEST_WSL_WSL_MISSING_WHEN_LOOKUP_THROWS
+    :tests: REQ_WSL_WSL2
+    @endneed
+    #>
     It "Should return <Expected> when <Scenario>" -ForEach @(
         @{ Scenario = "wsl.exe command exists"; MockBehavior = { @{ Name = "wsl.exe" } }; Expected = $true }
         @{ Scenario = "wsl.exe command does not exist"; MockBehavior = { $null }; Expected = $false }
@@ -32,6 +50,12 @@ Describe "Test-WslInstalled" {
 
 Describe "Assert-Wsl2Installed" {
     Context "When WSL 2 is installed" {
+        <#
+        @need test: Assert-Wsl2Installed.When WSL 2 is installed.Should not throw
+        :id: TEST_WSL_WSL2_PASSES_ON_WSL2
+        :tests: REQ_WSL_WSL2
+        @endneed
+        #>
         It "Should not throw" {
             Mock Test-WslInstalled { $true }
             Mock wsl { "WSL version: 2.0.0" } -ParameterFilter { $args[0] -eq "--version" }
@@ -42,6 +66,12 @@ Describe "Assert-Wsl2Installed" {
     }
 
     Context "When WSL is not installed" {
+        <#
+        @need test: Assert-Wsl2Installed.When WSL is not installed.Should throw 'WSL is not installed'
+        :id: TEST_WSL_WSL2_STOPS_WITHOUT_WSL
+        :tests: REQ_WSL_WSL2
+        @endneed
+        #>
         It "Should throw 'WSL is not installed'" {
             Mock Test-WslInstalled { $false }
 
@@ -50,6 +80,12 @@ Describe "Assert-Wsl2Installed" {
     }
 
     Context "When only WSL 1 is detected" {
+        <#
+        @need test: Assert-Wsl2Installed.When only WSL 1 is detected.Should throw 'WSL 2 is required'
+        :id: TEST_WSL_WSL2_STOPS_ON_WSL1_POINTING_TO_UPDATE
+        :tests: REQ_WSL_WSL2
+        @endneed
+        #>
         It "Should throw 'WSL 2 is required'" {
             Mock Test-WslInstalled { $true }
             Mock wsl { "error" } -ParameterFilter { $args[0] -eq "--version" }
@@ -89,7 +125,13 @@ Describe "Get-WslDistroList" {
     }
 
     Context "When -Detailed switch is specified" {
-        It "Should return structured objects with Name, State, Version, IsDefault fields" {
+        <#
+        @need test: Get-WslDistroList.When -Detailed switch is specified.Should return structured objects with Name State Version and IsDefault fields
+        :id: TEST_WSL_TABLE_READS_ENGLISH_STATE_AND_DEFAULT
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
+        It "Should return structured objects with Name State Version and IsDefault fields" {
 
             $verboseOutput = @"
   NAME            STATE           VERSION
@@ -113,6 +155,12 @@ Describe "Get-WslDistroList" {
             $result[1].IsDefault | Should -Be $false
         }
 
+        <#
+        @need test: Get-WslDistroList.When -Detailed switch is specified.Should normalize German localized state 'Wird ausgeführt' to 'Running'
+        :id: TEST_WSL_TABLE_READS_GERMAN_STATE
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should normalize German localized state 'Wird ausgeführt' to 'Running'" {
 
             $germanOutput = @"
@@ -128,6 +176,12 @@ Describe "Get-WslDistroList" {
             $result[1].State | Should -Be "Stopped"
         }
 
+        <#
+        @need test: Get-WslDistroList.When -Detailed switch is specified.Should normalize French localized state 'En cours d'exécution' to 'Running'
+        :id: TEST_WSL_TABLE_READS_FRENCH_STATE
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should normalize French localized state 'En cours d'exécution' to 'Running'" {
 
             $frenchOutput = @"
@@ -210,6 +264,12 @@ Use 'wsl --list --online' to list available distributions.
             @($result).Count | Should -Be 1  # Ensure it's wrapped in array
         }
 
+        <#
+        @need test: Get-WslDistroList.When -Detailed switch is specified.Should parse WSL1 version as integer 1
+        :id: TEST_WSL_TABLE_READS_ARCH_1
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should parse WSL1 version as integer 1" {
 
             $wsl1Output = @"
@@ -224,6 +284,12 @@ Use 'wsl --list --online' to list available distributions.
             $result[0].Version | Should -BeOfType [int]
         }
 
+        <#
+        @need test: Get-WslDistroList.When -Detailed switch is specified.Should handle mixed WSL1 and WSL2 distributions
+        :id: TEST_WSL_TABLE_READS_MIXED_ARCH
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should handle mixed WSL1 and WSL2 distributions" {
 
             $mixedOutput = @"
