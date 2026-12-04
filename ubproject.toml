@@ -111,6 +111,34 @@ parse_content = false
 description = "Needs from codelinks markers in source code"
 extension = "sphinx-codelinks"
 
+# A view of needs both readers have, Sphinx-only by SC-073's rule (SC-073l).
+[parse.extend_directives.traceability-totals]
+argument = false
+options = false
+content = false
+content_required = false
+parse_content = false
+description = "Totals of traced and missing trace items per type"
+extension = "sphinx-needs-trace"
+
+[parse.extend_directives.traceability-findings]
+argument = false
+options = true
+content = false
+content_required = false
+parse_content = false
+description = "Findings of the schema rules as a table"
+extension = "sphinx-needs-trace"
+
+[parse.extend_directives.trace-graph]
+argument = false
+options = true
+content = false
+content_required = false
+parse_content = false
+description = "Link to the interactive trace graph page"
+extension = "sphinx-needs-trace"
+
 # Codelinks markers in PowerShell (SC-073e): a `<# @need <type>: <title> ... @endneed #>` block
 # above a function or a Pester `It`, with `:id:` and the requirements it implements or tests.
 # Code and tests are two projects, so that the traces page renders them in sections of their own.

@@ -906,6 +906,7 @@ dependencies = [
     { name = "sphinx" },
     { name = "sphinx-codelinks" },
     { name = "sphinx-needs" },
+    { name = "sphinx-needs-trace" },
     { name = "sphinx-test-reports" },
 ]
 
@@ -921,6 +922,7 @@ requires-dist = [
     { name = "sphinx" },
     { name = "sphinx-codelinks", specifier = ">=2.2.0" },
     { name = "sphinx-needs", specifier = ">=9.3.0" },
+    { name = "sphinx-needs-trace", specifier = ">=0.1.0" },
     { name = "sphinx-test-reports" },
 ]
 
@@ -1051,6 +1053,19 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/ea/ab/9e6f41ddefe0a51212b114268536dd945cb1a497746989ceeed2b81f9777/sphinx_needs-9.3.0.tar.gz", hash = "sha256:b21f2576f1dfc8fb71241330636584a99eb44041c285f0c714e1bbb9d7d01e1d", size = 6072967, upload-time = "2026-11-19T13:06:56.313Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/fb/84/79fab6c868742500d8c69a827dbf044c066430242bdf351241c01a13936c/sphinx_needs-9.3.0-py3-none-any.whl", hash = "sha256:eb86a0386aadc2e9465b3d269b0f90849777c5a636e94ac0380e9d7728dd097f", size = 957540, upload-time = "2026-11-19T13:06:54.129Z" },
+]
+
+[[package]]
+name = "sphinx-needs-trace"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "sphinx" },
+    { name = "sphinx-needs" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/6c/84/aa3ca85fa5489a896e4fb6e2d97163c7ddfe8742193acb152d14cab421ac/sphinx_needs_trace-0.1.0.tar.gz", hash = "sha256:620c3e7a5b7b65f8eec7e83953063ebbe4aa9f452ec55898e8dc5482c4c1e88e", size = 155178, upload-time = "2026-11-29T15:34:50.55Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c1/c6/1488dd2ba78e5701e4ec6e6eecf287f9922419a729ec1ec629cc7f19d6cd/sphinx_needs_trace-0.1.0-py3-none-any.whl", hash = "sha256:1ec4f2d9bebb2ede19294f67ad1e63c425ca79bfcaaaa7a16155a53e06666333", size = 158109, upload-time = "2026-11-29T15:34:49.264Z" },
 ]
 
 [[package]]
