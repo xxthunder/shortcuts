@@ -4,6 +4,8 @@
 # Applies the dev-stack Ansible role to this WSL distribution
 # This script is idempotent - safe to run multiple times
 # - Installs ansible-core and git, fetches the pinned role, runs the playbook
+# Arguments: --runtime=<podman|docker> --username=<user> --claude-code=<true|false> [--vars-file=<path>]
+#   --vars-file: optional file of extra Ansible variables, handed to the playbook as -e @<path>
 # Exit Codes:
 # 0: Success
 # 1: Prereq failure (run as root instead of a non-root user, or missing argument values)
@@ -15,7 +17,7 @@
 # No -e: under errexit, a failing ~/.bash_logout (clear_console without a console) turns every exit code into 1.
 set -uo pipefail
 
-USAGE="Usage: $0 --runtime=<podman|docker> --username=<user> --claude-code=<true|false>"
+USAGE="Usage: $0 --runtime=<podman|docker> --username=<user> --claude-code=<true|false> [--vars-file=<path>]"
 
 log_info() {
     echo -e "\033[0;32m[INFO] $1\033[0m"
@@ -28,6 +30,7 @@ log_error() {
 RUNTIME=""
 TARGET_USER=""
 CLAUDE_CODE=""
+VARS_FILE=""
 
 for i in "$@"; do
     case $i in
@@ -39,6 +42,9 @@ for i in "$@"; do
             ;;
         --claude-code=*)
             CLAUDE_CODE="${i#*=}"
+            ;;
+        --vars-file=*)
+            VARS_FILE="${i#*=}"
             ;;
         *)
             echo "Error: Unknown option '$i'." >&2
@@ -78,6 +84,12 @@ case "$CLAUDE_CODE" in
         ;;
 esac
 
+if [ -n "$VARS_FILE" ] && [ ! -r "$VARS_FILE" ]; then
+    echo "Error: Cannot read the vars file '$VARS_FILE'." >&2
+    echo "$USAGE" >&2
+    exit 4
+fi
+
 ANSIBLE_DIR="$(dirname "$(readlink -f "$0")")/../ansible"
 
 # 1b. Migration: the old wsl-manager Docker install wrote docker.list with another Signed-By
@@ -105,9 +117,14 @@ fi
 
 # 4. Run the playbook
 log_info "Running the dev-stack playbook..."
+# The vars file comes last: Ansible gives extra variables the highest precedence, so it overrides the playbook
+EXTRA_VARS=(-e "runtime=$RUNTIME" -e "username=$TARGET_USER" -e "claude_code=$CLAUDE_CODE")
+if [ -n "$VARS_FILE" ]; then
+    EXTRA_VARS+=(-e "@$VARS_FILE")
+fi
 # The caller shows stdout and stderr; failed tasks also go to stderr, so they stand out
 if ! ANSIBLE_DISPLAY_FAILED_STDERR=true ansible-playbook -i localhost, "$ANSIBLE_DIR/dev-stack.yml" \
-    -e "runtime=$RUNTIME" -e "username=$TARGET_USER" -e "claude_code=$CLAUDE_CODE"; then
+    "${EXTRA_VARS[@]}"; then
     log_error "The dev-stack playbook failed"
     exit 5
 fi
