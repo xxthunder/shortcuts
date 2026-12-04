@@ -1145,3 +1145,80 @@ Describe "Update-WslPlatform" {
         { Update-WslPlatform -Confirm:$false } | Should -Throw "*wsl --update failed*rights*IT*Store or Intune*network*"
     }
 }
+
+Describe "Set-WslDistroSparse" {
+    BeforeEach {
+        Mock Assert-WslDistroExists { }
+    }
+
+    AfterEach {
+        $global:LASTEXITCODE = 0
+    }
+
+    It "Should return true when wsl.exe accepts the sparse change" {
+        # Arrange
+        Mock Invoke-CommandLine { $global:LASTEXITCODE = 0 }
+
+        # Act
+        $result = Set-WslDistroSparse -Name "Debian"
+
+        # Assert
+        $result | Should -BeTrue
+        Should -Invoke Invoke-CommandLine -Times 1 -ParameterFilter {
+            $CommandLine -eq "wsl.exe --manage Debian --set-sparse true" -and $StopAtError -eq $false
+        }
+    }
+
+    It "Should return false when wsl.exe refuses the sparse change" {
+        # Arrange
+        Mock Invoke-CommandLine { $global:LASTEXITCODE = 1 }
+
+        # Act
+        $result = Set-WslDistroSparse -Name "Debian"
+
+        # Assert
+        $result | Should -BeFalse
+    }
+
+    It "Should check that the distribution exists before the sparse change" {
+        # Arrange
+        Mock Assert-WslDistroExists { throw "Distribution 'Nope' does not exist. Installed distributions: Ubuntu" }
+        Mock Invoke-CommandLine { }
+
+        # Act
+        $act = { Set-WslDistroSparse -Name "Nope" }
+
+        # Assert
+        $act | Should -Throw "*does not exist*"
+        Should -Invoke Invoke-CommandLine -Times 0
+    }
+}
+
+Describe "Invoke-WslDistroTrim" {
+    It "Should run /sbin/fstrim on / as root" {
+        # Arrange
+        Mock Assert-WslDistroExists { }
+        Mock Invoke-CommandLine { }
+
+        # Act
+        Invoke-WslDistroTrim -Name "Debian"
+
+        # Assert
+        Should -Invoke Invoke-CommandLine -Times 1 -ParameterFilter {
+            $CommandLine -eq "wsl.exe --distribution Debian --user root --exec /sbin/fstrim --verbose /"
+        }
+    }
+
+    It "Should check that the distribution exists before the trim" {
+        # Arrange
+        Mock Assert-WslDistroExists { throw "Distribution 'Nope' does not exist. Installed distributions: Ubuntu" }
+        Mock Invoke-CommandLine { }
+
+        # Act
+        $act = { Invoke-WslDistroTrim -Name "Nope" }
+
+        # Assert
+        $act | Should -Throw "*does not exist*"
+        Should -Invoke Invoke-CommandLine -Times 0
+    }
+}
