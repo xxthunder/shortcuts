@@ -492,6 +492,121 @@ function Get-WslDistroType {
     return $distroType
 }
 
+function Get-WslDistroImagePath {
+    <#
+    .SYNOPSIS
+        Returns the path of the disk image (VHDX) of a WSL distribution.
+
+    .DESCRIPTION
+        Reads the Lxss registry key of the current user, picks the subkey whose DistributionName
+        equals the given name, and joins its BasePath and VhdFileName (ext4.vhdx when missing).
+        A leading "\\?\" prefix of BasePath is removed.
+
+    .PARAMETER DistroName
+        The name of the WSL distribution.
+
+    .OUTPUTS
+        System.String
+        The full path of the disk image.
+
+    .EXAMPLE
+        Get-WslDistroImagePath -DistroName "Debian"
+        Returns: "C:\wsl\Debian\ext4.vhdx"
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$DistroName
+    )
+
+    $lxssKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
+    foreach ($subKey in @(Get-ChildItem -Path $lxssKey)) {
+        $props = Get-ItemProperty -Path $subKey.PSPath
+        if ($props.DistributionName -eq $DistroName) {
+            $basePath = $props.BasePath -replace '^\\\\\?\\', ''
+            $vhdFile = if ($props.PSObject.Properties['VhdFileName'] -and $props.VhdFileName) { $props.VhdFileName } else { 'ext4.vhdx' }
+            $imagePath = Join-Path $basePath $vhdFile
+            if (Test-Path -LiteralPath $imagePath) {
+                return $imagePath
+            }
+            break
+        }
+    }
+
+    throw "Disk image of distribution '$DistroName' not found."
+}
+
+function Get-FileAllocatedSize {
+    <#
+    .SYNOPSIS
+        Returns the bytes a file takes on the drive.
+
+    .DESCRIPTION
+        Calls the Win32 function GetCompressedFileSizeW, which counts only the allocated clusters
+        of a sparse file.
+
+    .PARAMETER Path
+        The path of the file.
+
+    .OUTPUTS
+        System.Int64
+        The allocated size in bytes.
+
+    .EXAMPLE
+        Get-FileAllocatedSize -Path "C:\wsl\Debian\ext4.vhdx"
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Path
+    )
+
+    if (-not ('ShortcutsNative.FileSize' -as [type])) {
+        Add-Type -Namespace ShortcutsNative -Name FileSize -MemberDefinition @'
+[DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+public static extern uint GetCompressedFileSizeW(string lpFileName, out uint lpFileSizeHigh);
+'@
+    }
+
+    $high = [uint32]0
+    $low = [ShortcutsNative.FileSize]::GetCompressedFileSizeW($Path, [ref]$high)
+    if ($low -eq [uint32]::MaxValue) {
+        $lastError = [System.Runtime.InteropServices.Marshal]::GetLastWin32Error()
+        if ($lastError -ne 0) {
+            throw "Cannot read the size of '$Path'."
+        }
+    }
+
+    return ([long]$high -shl 32) -bor [long]$low
+}
+
+function Get-WslDistroImageSize {
+    <#
+    .SYNOPSIS
+        Returns the allocated size of the disk image of a WSL distribution.
+
+    .PARAMETER DistroName
+        The name of the WSL distribution.
+
+    .OUTPUTS
+        System.Int64
+        The allocated size in bytes.
+
+    .EXAMPLE
+        Get-WslDistroImageSize -DistroName "Debian"
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$DistroName
+    )
+
+    return Get-FileAllocatedSize -Path (Get-WslDistroImagePath -DistroName $DistroName)
+}
+
 function Test-Wsl2Version {
     <#
     .SYNOPSIS

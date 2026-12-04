@@ -1046,3 +1046,146 @@ Describe "Format-WslPlatformVersion" {
         Format-WslPlatformVersion -Version $Version | Should -Be $Expected
     }
 }
+
+Describe "Get-WslDistroImagePath" {
+    BeforeEach {
+        Mock Get-ChildItem {
+            @(
+                [pscustomobject]@{ PSPath = 'reg-debian' }
+                [pscustomobject]@{ PSPath = 'reg-ubuntu' }
+            )
+        }
+        Mock Test-Path { $true }
+    }
+
+    It "Should return the image path of the named distribution" {
+        # Arrange
+        Mock Get-ItemProperty {
+            $key = if ($Path) { $Path } else { $LiteralPath }
+            $props = @{
+                'reg-debian' = [pscustomobject]@{ DistributionName = 'Debian'; BasePath = 'C:\wsl\Debian'; VhdFileName = 'ext4.vhdx' }
+                'reg-ubuntu' = [pscustomobject]@{ DistributionName = 'Ubuntu'; BasePath = 'C:\wsl\Ubuntu'; VhdFileName = 'ext4.vhdx' }
+            }
+            $props[[string]$key]
+        }
+
+        # Act
+        $result = Get-WslDistroImagePath -DistroName 'Debian'
+
+        # Assert
+        $result | Should -Be 'C:\wsl\Debian\ext4.vhdx'
+    }
+
+    It "Should remove the \\?\ prefix from BasePath" {
+        # Arrange
+        Mock Get-ItemProperty {
+            $key = if ($Path) { $Path } else { $LiteralPath }
+            $props = @{
+                'reg-debian' = [pscustomobject]@{ DistributionName = 'Debian'; BasePath = '\\?\C:\wsl\Debian'; VhdFileName = 'ext4.vhdx' }
+                'reg-ubuntu' = [pscustomobject]@{ DistributionName = 'Ubuntu'; BasePath = 'C:\wsl\Ubuntu'; VhdFileName = 'ext4.vhdx' }
+            }
+            $props[[string]$key]
+        }
+
+        # Act
+        $result = Get-WslDistroImagePath -DistroName 'Debian'
+
+        # Assert
+        $result | Should -Be 'C:\wsl\Debian\ext4.vhdx'
+    }
+
+    It "Should use ext4.vhdx when VhdFileName is missing" {
+        # Arrange
+        Mock Get-ItemProperty {
+            $key = if ($Path) { $Path } else { $LiteralPath }
+            $props = @{
+                'reg-debian' = [pscustomobject]@{ DistributionName = 'Debian'; BasePath = 'C:\wsl\Debian' }
+                'reg-ubuntu' = [pscustomobject]@{ DistributionName = 'Ubuntu'; BasePath = 'C:\wsl\Ubuntu' }
+            }
+            $props[[string]$key]
+        }
+
+        # Act
+        $result = Get-WslDistroImagePath -DistroName 'Debian'
+
+        # Assert
+        $result | Should -Be 'C:\wsl\Debian\ext4.vhdx'
+    }
+
+    It "Should throw when no distribution has that name" {
+        # Arrange
+        Mock Get-ItemProperty {
+            $key = if ($Path) { $Path } else { $LiteralPath }
+            $props = @{
+                'reg-debian' = [pscustomobject]@{ DistributionName = 'Debian'; BasePath = 'C:\wsl\Debian'; VhdFileName = 'ext4.vhdx' }
+                'reg-ubuntu' = [pscustomobject]@{ DistributionName = 'Ubuntu'; BasePath = 'C:\wsl\Ubuntu'; VhdFileName = 'ext4.vhdx' }
+            }
+            $props[[string]$key]
+        }
+
+        # Act
+        $act = { Get-WslDistroImagePath -DistroName 'Missing' }
+
+        # Assert
+        $act | Should -Throw "*Disk image of distribution 'Missing' not found*"
+    }
+
+    It "Should throw when the image file does not exist" {
+        # Arrange
+        Mock Get-ItemProperty {
+            $key = if ($Path) { $Path } else { $LiteralPath }
+            $props = @{
+                'reg-debian' = [pscustomobject]@{ DistributionName = 'Debian'; BasePath = 'C:\wsl\Debian'; VhdFileName = 'ext4.vhdx' }
+                'reg-ubuntu' = [pscustomobject]@{ DistributionName = 'Ubuntu'; BasePath = 'C:\wsl\Ubuntu'; VhdFileName = 'ext4.vhdx' }
+            }
+            $props[[string]$key]
+        }
+        Mock Test-Path { $false }
+
+        # Act
+        $act = { Get-WslDistroImagePath -DistroName 'Debian' }
+
+        # Assert
+        $act | Should -Throw "*Disk image of distribution 'Debian' not found*"
+    }
+}
+
+Describe "Get-FileAllocatedSize" {
+    It "Should return the size of a file that is not sparse" {
+        # Arrange
+        $file = Join-Path $TestDrive 'plain.bin'
+        [System.IO.File]::WriteAllBytes($file, (New-Object byte[] 1048576))
+
+        # Act
+        $result = Get-FileAllocatedSize -Path $file
+
+        # Assert
+        $result | Should -Be 1048576
+    }
+
+    It "Should throw for a file that does not exist" {
+        # Arrange
+        $file = Join-Path $TestDrive 'missing.bin'
+
+        # Act
+        $act = { Get-FileAllocatedSize -Path $file }
+
+        # Assert
+        $act | Should -Throw "*Cannot read the size of*"
+    }
+}
+
+Describe "Get-WslDistroImageSize" {
+    It "Should return the allocated size of the distribution's image" {
+        # Arrange
+        Mock Get-WslDistroImagePath { 'C:\wsl\Debian\ext4.vhdx' }
+        Mock Get-FileAllocatedSize { 42 }
+
+        # Act
+        $result = Get-WslDistroImageSize -DistroName 'Debian'
+
+        # Assert
+        $result | Should -Be 42
+        Should -Invoke Get-FileAllocatedSize -Times 1 -ParameterFilter { $Path -eq 'C:\wsl\Debian\ext4.vhdx' }
+    }
+}
