@@ -562,3 +562,72 @@ function Update-WslDistro {
         Write-Output "Successfully updated '$Name'."
     }
 }
+
+function Set-WslDistroSparse {
+    <#
+    .SYNOPSIS
+        Makes the disk image of a WSL distribution sparse.
+
+    .DESCRIPTION
+        Runs "wsl.exe --manage <name> --set-sparse true". A sparse image gives freed
+        blocks back to Windows. wsl.exe refuses the change while WSL holds the image;
+        only a WSL shutdown frees it reliably.
+
+    .PARAMETER Name
+        The name of the WSL distribution.
+
+    .OUTPUTS
+        System.Boolean. $true when wsl.exe accepts the change, otherwise $false.
+
+    .EXAMPLE
+        Set-WslDistroSparse -Name "Debian"
+    #>
+    [CmdletBinding(SupportsShouldProcess)]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Name
+    )
+
+    Assert-WslDistroExists -DistroName $Name
+    $Name = $Name.Trim()
+
+    if (-not $PSCmdlet.ShouldProcess($Name, "Make the disk image sparse")) {
+        return $false
+    }
+
+    Invoke-CommandLine -CommandLine "wsl.exe --manage $Name --set-sparse true" -StopAtError $false | Out-Host
+
+    return ($global:LASTEXITCODE -eq 0)
+}
+
+function Invoke-WslDistroTrim {
+    <#
+    .SYNOPSIS
+        Trims the file system of a WSL distribution.
+
+    .DESCRIPTION
+        Runs "/sbin/fstrim --verbose /" as root inside the distribution. A WSL 2 distribution
+        has one file system on its image, mounted at /. The call starts the distribution
+        if it is stopped.
+
+    .PARAMETER Name
+        The name of the WSL distribution.
+
+    .EXAMPLE
+        Invoke-WslDistroTrim -Name "Debian"
+    #>
+    [CmdletBinding()]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Name
+    )
+
+    Assert-WslDistroExists -DistroName $Name
+    $Name = $Name.Trim()
+
+    # --exec does not search /usr/sbin by bare name, so the absolute path is used.
+    Invoke-CommandLine -CommandLine "wsl.exe --distribution $Name --user root --exec /sbin/fstrim --verbose /"
+}
