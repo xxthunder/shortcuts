@@ -127,9 +127,21 @@ Describe "Show-WslMenu" {
             $Choices[2] -eq "Install new distribution" -and
             $Choices[3] -eq "Clone distribution" -and
             $Choices[4] -eq "Update distribution" -and
-            $Choices[5] -eq "Remove distribution" -and
-            $Choices[6] -eq "Setup user account"
+            $Choices[5] -eq "Compact distribution" -and
+            $Choices[6] -eq "Remove distribution" -and
+            $Choices[7] -eq "Setup user account"
         }
+    }
+
+    It "Should map 'Compact distribution' to 'compact'" {
+        # Arrange
+        Mock Read-SpectreSelection { "Compact distribution" }
+
+        # Act
+        $result = Show-WslMenu
+
+        # Assert
+        $result | Should -Be "compact"
     }
 
     It "Should offer 'Refresh list' immediately before 'Quit', mapped to 'refresh'" {
@@ -1383,6 +1395,30 @@ Describe "Invoke-WslManager" {
             Should -Invoke Get-WslDistroList -Times 2 -Exactly
             Should -Invoke Get-WslManagerPanel -Times 2 -Exactly
             Should -Invoke Read-Host -Times 0
+        }
+    }
+
+    Context "When called with 'compact' argument" {
+        BeforeEach {
+            Mock Get-WslDistroList {
+                @(
+                    [PSCustomObject]@{ Name = "Debian"; State = "Running"; Version = 2; IsDefault = $true }
+                )
+            } -ParameterFilter { $Detailed }
+            Mock Write-Host {}
+            Mock Invoke-CompactDistro {}
+        }
+
+        It "Should call Invoke-CompactDistro with the given name" {
+            # Arrange
+            Mock Read-SpectreSelection { "Ubuntu" }
+
+            # Act
+            Invoke-WslManager -Command "compact" -Name "Debian"
+
+            # Assert
+            Should -Invoke Invoke-CompactDistro -Times 1 -ParameterFilter { $Name -eq "Debian" }
+            Should -Invoke Read-SpectreSelection -Times 0
         }
     }
 

@@ -460,6 +460,18 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-UpdateDistro -ParameterFilter { $Name -eq "Debian" }
         }
 
+        It "Should dispatch 'compact' with Name and Distros" {
+            # Arrange
+            Mock Invoke-CompactDistro {}
+            $distros = @([PSCustomObject]@{ Name = "Debian"; State = "Running"; Version = 2; IsDefault = $true })
+
+            # Act
+            Invoke-WslCommand -Command "compact" -Name "Debian" -Distros $distros
+
+            # Assert
+            Should -Invoke Invoke-CompactDistro -Times 1 -ParameterFilter { $Name -eq "Debian" -and $null -ne $Distros }
+        }
+
         It "Should dispatch 'setup-user' with DistroName, Username, and Password" {
             Mock Invoke-SetupUser {}
 
@@ -1023,6 +1035,185 @@ Describe "Invoke-UpdateDistro" {
 
             Should -Invoke Select-WslDistro -ParameterFilter { $null -ne $Distros }
         }
+    }
+}
+
+Describe "Confirm-WslShutdown" {
+    BeforeEach {
+        # Arrange (shared): Debian runs, Ubuntu is stopped
+        Mock Get-WslDistroList {
+            @(
+                [PSCustomObject]@{ Name = "Debian"; State = "Running"; Version = 2; IsDefault = $true },
+                [PSCustomObject]@{ Name = "Ubuntu"; State = "Stopped"; Version = 2; IsDefault = $false }
+            )
+        } -ParameterFilter { $Detailed }
+        Mock Confirm-DestructiveAction { $true }
+    }
+
+    It "Should name the running distributions after the purpose and not the stopped ones" {
+        # Arrange
+        $purpose = "Shut down WSL to compact 'Debian'."
+
+        # Act
+        $null = Confirm-WslShutdown -Purpose $purpose
+
+        # Assert
+        Should -Invoke Confirm-DestructiveAction -Times 1 -ParameterFilter {
+            $Action -eq "Shut down WSL to compact 'Debian'. Running distributions that will be stopped: Debian."
+        }
+    }
+
+    It "Should say that no distributions are running when none run" {
+        # Arrange
+        Mock Get-WslDistroList {
+            @([PSCustomObject]@{ Name = "Debian"; State = "Stopped"; Version = 2; IsDefault = $true })
+        } -ParameterFilter { $Detailed }
+
+        # Act
+        $null = Confirm-WslShutdown -Purpose "Shut down WSL."
+
+        # Assert
+        Should -Invoke Confirm-DestructiveAction -Times 1 -ParameterFilter {
+            $Action -eq "Shut down WSL. No distributions are running."
+        }
+    }
+
+    It "Should return false when the user declines" {
+        # Arrange
+        Mock Confirm-DestructiveAction { $false }
+
+        # Act
+        $result = Confirm-WslShutdown -Purpose "Shut down WSL."
+
+        # Assert
+        $result | Should -BeFalse
+    }
+
+    It "Should return true when the user agrees" {
+        # Arrange
+        Mock Confirm-DestructiveAction { $true }
+
+        # Act
+        $result = Confirm-WslShutdown -Purpose "Shut down WSL."
+
+        # Assert
+        $result | Should -BeTrue
+    }
+}
+
+Describe "Invoke-CompactDistro" {
+    BeforeEach {
+        # Arrange (shared): a WSL 2 distribution whose image is 2 GiB, then 1 GiB; the user agrees to the shutdown
+        $script:sizeReads = 0
+        $script:calls = [System.Collections.Generic.List[string]]::new()
+        Mock Select-WslDistro { "Debian" }
+        Mock Test-Wsl2Version { $true }
+        Mock Get-WslDistroImageSize { $script:sizeReads++; if ($script:sizeReads -eq 1) { 2GB } else { 1GB } }
+        Mock Confirm-WslShutdown { $script:calls.Add("confirm"); $true }
+        Mock Stop-WslSubsystem { $script:calls.Add("shutdown") }
+        Mock Set-WslDistroSparse { $script:calls.Add("sparse"); $true }
+        Mock Invoke-WslDistroTrim { $script:calls.Add("trim") }
+        Mock Stop-WslDistro {}
+        Mock Start-Sleep {}
+        Mock Write-Status {}
+        Mock Write-ErrorMsg {}
+    }
+
+    It "Should shut WSL down once, make the image sparse, trim it and print both sizes in GiB" {
+        # Arrange (shared setup)
+
+        # Act
+        Invoke-CompactDistro -Name "Debian"
+
+        # Assert
+        Should -Invoke Select-WslDistro -Times 1 -ParameterFilter { $Selection -eq "Debian" }
+        Should -Invoke Confirm-WslShutdown -Times 1 -ParameterFilter { $Purpose -eq "Shut down WSL to compact 'Debian'." }
+        Should -Invoke Stop-WslSubsystem -Times 1
+        Should -Invoke Set-WslDistroSparse -Times 1 -ParameterFilter { $Name -eq "Debian" }
+        Should -Invoke Invoke-WslDistroTrim -Times 1 -ParameterFilter { $Name -eq "Debian" }
+        Should -Invoke Write-Status -Times 1 -ParameterFilter { $Message -eq "Disk image before: 2.00 GiB" }
+        Should -Invoke Write-Status -Times 1 -ParameterFilter { $Message -eq "Disk image after: 1.00 GiB" }
+    }
+
+    It "Should confirm, then shut WSL down, then make the image sparse, then trim" {
+        # Arrange (shared setup)
+
+        # Act
+        Invoke-CompactDistro -Name "Debian"
+
+        # Assert
+        ($script:calls -join ",") | Should -Be "confirm,shutdown,sparse,trim"
+    }
+
+    It "Should cancel without shutting WSL down or touching the image when the user says No" {
+        # Arrange
+        $script:WslSkipContinuePause = $false
+        Mock Confirm-WslShutdown { $false }
+
+        # Act
+        Invoke-CompactDistro -Name "Debian"
+
+        # Assert
+        Should -Invoke Write-Status -Times 1 -ParameterFilter { $Message -eq "Cancelled." }
+        $script:WslSkipContinuePause | Should -BeTrue
+        Should -Invoke Stop-WslSubsystem -Times 0
+        Should -Invoke Set-WslDistroSparse -Times 0
+        Should -Invoke Invoke-WslDistroTrim -Times 0
+    }
+
+    It "Should throw without trimming or retrying when the image is still not sparse after the shutdown" {
+        # Arrange
+        Mock Set-WslDistroSparse { $script:calls.Add("sparse"); $false }
+
+        # Act
+        $act = { Invoke-CompactDistro -Name "Debian" }
+
+        # Assert
+        $act | Should -Throw -ExpectedMessage "Could not make the disk image of 'Debian' sparse."
+        Should -Invoke Stop-WslSubsystem -Times 1
+        Should -Invoke Set-WslDistroSparse -Times 1
+        Should -Invoke Invoke-WslDistroTrim -Times 0
+        Should -Invoke Start-Sleep -Times 0
+    }
+
+    It "Should never stop a single distribution" {
+        # Arrange (shared setup)
+
+        # Act
+        Invoke-CompactDistro -Name "Debian"
+
+        # Assert
+        Should -Invoke Stop-WslDistro -Times 0
+    }
+
+    It "Should not compact a WSL 1 distribution and not ask for a shutdown" {
+        # Arrange
+        Mock Test-Wsl2Version { $false }
+
+        # Act
+        Invoke-CompactDistro -Name "Debian"
+
+        # Assert
+        Should -Invoke Write-ErrorMsg -Times 1 -ParameterFilter { $Message -like "*not a WSL 2 distribution*" }
+        Should -Invoke Get-WslDistroImageSize -Times 0
+        Should -Invoke Confirm-WslShutdown -Times 0
+        Should -Invoke Stop-WslSubsystem -Times 0
+        Should -Invoke Set-WslDistroSparse -Times 0
+        Should -Invoke Invoke-WslDistroTrim -Times 0
+    }
+
+    It "Should do nothing when the selection is cancelled" {
+        # Arrange
+        Mock Select-WslDistro { $null }
+
+        # Act
+        Invoke-CompactDistro
+
+        # Assert
+        Should -Invoke Get-WslDistroImageSize -Times 0
+        Should -Invoke Confirm-WslShutdown -Times 0
+        Should -Invoke Stop-WslSubsystem -Times 0
+        Should -Invoke Set-WslDistroSparse -Times 0
     }
 }
 
