@@ -211,6 +211,48 @@ Describe "Assert-WslDrivePath" {
     }
 }
 
+Describe "ConvertTo-WslMountPath" {
+    It "Should turn '<Path>' into '<Expected>'" -ForEach @(
+        @{ Path = 'C:\a\b.sh'; Expected = '/mnt/c/a/b.sh' }
+        @{ Path = 'D:\x\y.yml'; Expected = '/mnt/d/x/y.yml' }
+        @{ Path = 'c:\a\b'; Expected = '/mnt/c/a/b' }
+        @{ Path = 'C:\Users\Ann Lee\vars.yml'; Expected = '/mnt/c/Users/Ann Lee/vars.yml' }
+    ) {
+        # Arrange: a drive-letter path (from -ForEach)
+
+        # Act
+        $result = ConvertTo-WslMountPath -Path $Path
+
+        # Assert
+        $result | Should -BeExactly $Expected
+    }
+
+    It "Should resolve a relative path against the current folder" {
+        # Arrange: the expected mount path is computed from $TestDrive itself
+        $full = "$TestDrive\vars.yml"
+        $expected = '/mnt/' + $full.Substring(0, 1).ToLower() + $full.Substring(2).Replace('\', '/')
+
+        # Act
+        Push-Location $TestDrive
+        try { $result = ConvertTo-WslMountPath -Path '.\vars.yml' }
+        finally { Pop-Location }
+
+        # Assert
+        $result | Should -BeExactly $expected
+    }
+
+    It "Should throw the drive message for a UNC path" {
+        # Arrange: a path on the WSL share
+        $path = '\\wsl.localhost\Debian\home\x.yml'
+
+        # Act
+        $act = { ConvertTo-WslMountPath -Path $path }
+
+        # Assert
+        $act | Should -Throw "*must run from a Windows drive*"
+    }
+}
+
 Describe "Invoke-WslDistroScript" {
     Context "UNC script path (SC-066a)" {
         It "Should throw the Windows drive message and run no command for '<Path>'" -ForEach @(

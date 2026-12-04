@@ -131,6 +131,40 @@ function Assert-WslDrivePath {
     }
 }
 
+function ConvertTo-WslMountPath {
+    <#
+    .SYNOPSIS
+        Converts a Windows drive-letter path to a WSL mount path.
+
+    .DESCRIPTION
+        Resolves the path against the current folder, throws unless the result starts with a
+        Windows drive letter, and returns the path as /mnt/<drive>/... with forward slashes.
+
+    .PARAMETER Path
+        A Windows path, absolute or relative to the current folder.
+
+    .OUTPUTS
+        System.String
+        The WSL mount path.
+
+    .EXAMPLE
+        ConvertTo-WslMountPath -Path 'C:\Users\me\vars.yml'
+        Returns /mnt/c/Users/me/vars.yml.
+    #>
+    [CmdletBinding()]
+    [OutputType([string])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$Path
+    )
+
+    $fullPath = [System.IO.Path]::GetFullPath($Path, (Get-Location).ProviderPath)
+    Assert-WslDrivePath -Path $fullPath
+
+    return '/mnt/' + $fullPath.Substring(0, 1).ToLower() + $fullPath.Substring(2).Replace('\', '/')
+}
+
 function Invoke-WslDistroScript {
     <#
     .SYNOPSIS
@@ -211,16 +245,7 @@ function Invoke-WslDistroScript {
     Assert-WslDistroExists -DistroName $DistroName
 
     # Convert Windows path to WSL mount path
-    # Extract drive letter and convert to lowercase (C:, D:, etc.)
-    $driveLetter = $ScriptPath.Substring(0, 1).ToLower()
-    $driveLetterUpper = $driveLetter.ToUpper()
-
-    # Convert to WSL path: replace drive letter with /mnt/X/ and backslashes with forward slashes
-    # First, replace the drive letter (e.g., "C:" or "c:" -> "/mnt/c") - case insensitive
-    $drivePattern = "^[${driveLetter}${driveLetterUpper}]:"
-    $wslPath = $ScriptPath -replace $drivePattern, "/mnt/${driveLetter}"
-    # Then convert backslashes to forward slashes
-    $wslPath = $wslPath.Replace('\', '/')
+    $wslPath = ConvertTo-WslMountPath -Path $ScriptPath
 
     # Build WSL command with arguments
     $argString = ""
