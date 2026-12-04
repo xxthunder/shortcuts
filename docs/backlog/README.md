@@ -11,7 +11,6 @@
 
 ### Open
 - [SC-100 — keypirinha-free tests pass when the runner starts from a UNC path](sc-100.md)
-- [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)
 - [SC-095 — setup-dev-stack polish from the SC-066a review](sc-095.md)
 - [SC-094 — The gate as a script in the repository](sc-094.md)
@@ -50,6 +49,7 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
+- [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073l — Trace graph and traceability report with sphinx-needs-trace](sc-073l.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
