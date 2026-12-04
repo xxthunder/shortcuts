@@ -31,6 +31,7 @@ WSL Manager is a PowerShell tool for managing Windows Subsystem for Linux (WSL) 
   - [Install new distribution](#install-new-distribution)
   - [Clone distribution](#clone-distribution)
   - [Update distribution](#update-distribution)
+  - [Compact distribution](#compact-distribution)
   - [Remove distribution](#remove-distribution)
   - [Setup user account](#setup-user-account)
   - [Setup dev stack (Ansible)](#setup-dev-stack-ansible)
@@ -721,6 +722,26 @@ This command:
 - Runs `apt-get update && apt-get upgrade -y` inside the distribution
 - Runs `apt-get autoremove -y && apt-get autoclean` to free disk space
 
+### Compact distribution
+
+Give the disk space a distribution has freed back to Windows. The disk image of a WSL 2 distribution grows when the distribution writes data and does not shrink when the distribution deletes it.
+
+- **TUI**: select **Compact distribution**
+- **CLI**: `.\tools\wsl-manager\wsl-manager.ps1 compact <distro>`
+
+This command:
+- Validates the distribution is a WSL 2 distribution; WSL 1 has no disk image
+- Shuts down all of WSL first, because WSL keeps the image of a stopped distribution in use until it shuts down. It names the running distributions and asks [y/N] (in the TUI and the CLI); if you say no, it cancels
+- Warning: the shutdown ends every running distribution and every session in it, including a terminal or an agent that works in one. Save your work first
+- Runs `wsl.exe --manage <distro> --set-sparse true` to make the image sparse
+- Runs `fstrim` as root on `/`, so the file system reports its free blocks to the image
+- Prints the size of the image on the Windows drive before and after, in GiB
+- Is safe to run a second time
+
+`wsl.exe` still marks sparse images as experimental.
+
+Use export and import instead when the image must be rebuilt from scratch, for example when compact cannot make the image sparse. Use the **Clone distribution** command, or `wsl.exe --export` and `wsl.exe --import` by hand. You need about twice the size of the data free on the drive. Clone and import give you a new distribution, which you then use in place of the old one. Compact keeps the distribution with its name and settings.
+
 ### Remove distribution
 
 Unregister a distribution. The TUI asks for confirmation; the CLI form with a name does not.
@@ -986,9 +1007,9 @@ lib/wsl/
 ├── manager.ps1                # Orchestration: CLI dispatch + TUI menu
 ├── commands.ps1               # Action functions for each command
 ├── spectre.ps1                # PwshSpectreConsole loader for the TUI
-├── core.ps1                   # WSL/distro checks: list, state, type detection, terminate
+├── core.ps1                   # WSL/distro checks: list, state, type detection, image size, terminate
 ├── install.ps1                # Discover available distros, install new instances
-├── ops.ps1                    # Remove, copy, update, shutdown, .wslconfig defaults
+├── ops.ps1                    # Remove, copy, update, sparse and trim, shutdown, .wslconfig defaults
 ├── wsl-conf.ps1               # Per-distro /etc/wsl.conf read/merge/write
 ├── user.ps1                   # User account creation & configuration
 ├── exec.ps1                   # Script execution in WSL

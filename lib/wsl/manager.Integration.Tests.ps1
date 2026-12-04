@@ -364,6 +364,38 @@ Describe "WSL Manager Integration Tests" -Tag "Integration" {
         }
     }
 
+    Context "Compact Distribution" {
+        It "Should compact the test distribution and print both sizes" {
+            # Arrange
+            Write-Host "`n==> TEST: Compacting $script:customDistroName ..." -ForegroundColor Magenta
+            $existingDistros = Get-WslDistroList
+            $existingDistros | Should -Contain $script:customDistroName
+
+            # Act
+            $output = Invoke-WslCommand -Command "compact" -Name $script:customDistroName *>&1 | Out-String
+            Write-Host "==> Captured Output:" -ForegroundColor Cyan
+            Write-Host $output
+
+            # Assert
+            $output | Should -Match "Disk image before: [\d.,]+ GiB"
+            $output | Should -Match "Disk image after: [\d.,]+ GiB"
+        }
+
+        It "Should succeed when run a second time" {
+            # Arrange
+            Write-Host "`n==> TEST: Compacting $script:customDistroName a second time ..." -ForegroundColor Magenta
+
+            # Act
+            $output = Invoke-WslCommand -Command "compact" -Name $script:customDistroName *>&1 | Out-String
+            Write-Host "==> Captured Output:" -ForegroundColor Cyan
+            Write-Host $output
+
+            # Assert
+            $output | Should -Match "Disk image before: [\d.,]+ GiB"
+            $output | Should -Match "Disk image after: [\d.,]+ GiB"
+        }
+    }
+
     Context "Script Execution" {
         It "Should execute bash script using Invoke-WslDistroScript" {
             Write-Host "`n==> TEST: Executing bash script in $script:customDistroName ..." -ForegroundColor Magenta
