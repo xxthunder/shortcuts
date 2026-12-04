@@ -1,6 +1,7 @@
 ---
 # Applies the dev_stack role to the WSL distribution it runs in.
 # Called by setup-dev-stack.sh with -e runtime=... -e username=... -e claude_code=...
+# and, when --vars-file is given, -e @<vars file>, which overrides every value below
 - name: Set up the dev stack in this distribution
   hosts: localhost
   connection: local

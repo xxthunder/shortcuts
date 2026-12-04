@@ -753,13 +753,14 @@ This command:
 Apply the [`dev-stack` Ansible role](https://github.com/xxthunder/ansible-role-dev-stack) to a distribution: the container runtime, DevPod and the developer tools. It replaces the former `setup-docker`, `setup-podman` and `setup-devpod` commands.
 
 - **TUI**: select **Setup dev stack (Ansible)** → select the distribution → choose the runtime (**podman** or **docker**) → answer whether to install Claude Code
-- **CLI**: `.\tools\wsl-manager\wsl-manager.ps1 setup-dev-stack <distro> [-Runtime podman|docker] [-ClaudeCode]`
+- **CLI**: `.\tools\wsl-manager\wsl-manager.ps1 setup-dev-stack <distro> [-Runtime podman|docker] [-ClaudeCode] [-VarsFile <path>]`
 
 Prerequisites: run [Setup user account](#setup-user-account) first (the run needs the passwordless sudo it sets up). Behind a corporate proxy run [Setup CA certificates (corporate)](#setup-ca-certificates-corporate) and [Setup proxy (corporate)](#setup-proxy-corporate) first as well, because the role is cloned from GitHub. The order for a dev container distribution is `setup-user`, `setup-ca`, `setup-proxy`, `setup-dev-stack`.
 
 Parameters:
 - `-Runtime`: `podman` (default, rootless) or `docker`. Docker is available on Debian only; Ubuntu with `-Runtime docker` is refused
 - `-ClaudeCode`: also installs Claude Code
+- `-VarsFile`: a YAML file of extra role variables, on a Windows drive, absolute or relative to the current folder; see below
 
 This command:
 - Validates the distribution is Debian or Ubuntu based and running WSL2, and that it has a default user (`setup-user` creates it)
@@ -770,6 +771,15 @@ This command:
 - Passes the proxy variables of the calling shell on to the playbook, so downloads follow the proxy set up by `setup-proxy`
 - Terminates the distribution at the end so the changes apply on the next start
 - Is idempotent - safe to run multiple times, and a rerun after a version bump takes the new role version
+
+The vars file turns on role options the command does not set. This example installs the build prerequisites and UBC:
+
+```yaml
+dev_stack_install_build_prerequisites: true
+dev_stack_install_ubc: true
+```
+
+The file overrides every value of the playbook, because Ansible gives extra variables the highest precedence. A missing file stops the command before anything changes.
 
 The role installs in a WSL distribution:
 - **Distribution upgrade**: `apt dist-upgrade` brings the whole distribution current, not only the dev stack packages

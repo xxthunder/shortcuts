@@ -9,9 +9,9 @@
     2. Clone Ubuntu to ubuntu-devstack-test
     3. Setup user in ubuntu-devstack-test (testuser with NOPASSWD sudo)
     4. setup-dev-stack -Runtime docker on Ubuntu throws and leaves wsl.conf unchanged
-    5. setup-dev-stack -ClaudeCode (Podman) succeeds, then the script runs again (changed=0) and the command succeeds again
+    5. setup-dev-stack -ClaudeCode (Podman) succeeds, then the script runs again (changed=0) and the command succeeds again; the further run passes a vars file with dev_stack_install_tea
     6. Test-WslPodmanInstalled is true and Test-WslDockerInstalled is false
-    7. Verify the tools, the shell, rootless docker, DOCKER_HOST, wsl.conf, DevPod and binfmt
+    7. Verify the tools (podman, devpod, uv, gh, claude, tea), the shell, rootless docker, DOCKER_HOST, wsl.conf, DevPod and binfmt
 
     NOTE: The test distribution is PRESERVED after the tests for exploratory testing.
     Test distribution: ubuntu-devstack-test (fully prepared, kept after tests)
@@ -47,14 +47,6 @@ Describe "WSL Manager Dev Stack Integration Tests" -Tag "Integration" {
             param([string]$Command)
             Invoke-WslDistroCommand -DistroName $script:testDistroName -Command "zsh -lc '$Command'" `
                 -PrintCommand $false -PassThru -StopAtError $false
-        }
-
-        # Path of a repository file as the distribution sees it (/mnt/<drive>/...), the
-        # same mapping Invoke-WslDistroScript uses for the scripts.
-        function ConvertTo-WslMountPath {
-            param([string]$Path)
-            $fullPath = (Resolve-Path $Path).Path
-            "/mnt/" + $fullPath.Substring(0, 1).ToLower() + $fullPath.Substring(2).Replace('\', '/')
         }
 
         # Prints free disk and memory of the host and of the test distribution, so a CI log
@@ -264,7 +256,11 @@ Describe "WSL Manager Dev Stack Integration Tests" -Tag "Integration" {
         It "Should succeed on a further run through the command" {
             Write-Host "`n==> TEST: setup-dev-stack -ClaudeCode (further run) ..." -ForegroundColor Magenta
 
-            $output = Invoke-WslManager -Command "setup-dev-stack" -Name $script:testDistroName -ClaudeCode *>&1 | Out-String
+            # A vars file on the host's C: drive; Ansible reads it in Linux, so LF and no BOM.
+            $varsFile = Join-Path $TestDrive 'vars.yml'
+            [System.IO.File]::WriteAllText($varsFile, "dev_stack_install_tea: true`n", [System.Text.UTF8Encoding]::new($false))
+
+            $output = Invoke-WslManager -Command "setup-dev-stack" -Name $script:testDistroName -ClaudeCode -VarsFile $varsFile *>&1 | Out-String
 
             Write-Host "==> Captured Output:" -ForegroundColor Cyan
             Write-Host $output
@@ -280,6 +276,7 @@ Describe "WSL Manager Dev Stack Integration Tests" -Tag "Integration" {
             @{ Name = "uv --version"; Pattern = "uv \d+\.\d+" }
             @{ Name = "gh --version"; Pattern = "gh version" }
             @{ Name = "claude --version"; Pattern = "\d+\.\d+\.\d+" }
+            @{ Name = "tea --version"; Pattern = "\d+\.\d+\.\d+" }
         ) {
             $output = Invoke-TestUserCommand "$Name && echo command-ok"
             Write-Host "    ${Name}: $output" -ForegroundColor Cyan
