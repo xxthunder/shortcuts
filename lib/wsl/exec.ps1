@@ -6,6 +6,12 @@
 # Source dependencies
 . "$PSScriptRoot\..\utils\utils.ps1"
 
+<#
+@need impl: Invoke-WslDistroCommand
+:id: IMPL_WSL_INVOKE_WSLDISTROCOMMAND
+:implements: REQ_WSL_DISTRO_COMMAND
+@endneed
+#>
 function Invoke-WslDistroCommand {
     <#
     .SYNOPSIS
@@ -104,6 +110,12 @@ function Invoke-WslDistroCommand {
     }
 }
 
+<#
+@need impl: Assert-WslDrivePath
+:id: IMPL_WSL_ASSERT_WSLDRIVEPATH
+:implements: REQ_WSL_DRIVE_PATH
+@endneed
+#>
 function Assert-WslDrivePath {
     <#
     .SYNOPSIS

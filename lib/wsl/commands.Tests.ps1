@@ -31,6 +31,18 @@ Describe "Show-WslDistroTable" {
     }
 
     Context "Arch column" {
+        <#
+        @need test: Show-WslDistroTable.Arch column.Should show architecture 1 as the plain number in the Arch column
+        :id: TEST_WSL_TABLE_ARCH_1
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
+        <#
+        @need test: Show-WslDistroTable.Arch column.Should show architecture 2 as the plain number in the Arch column
+        :id: TEST_WSL_TABLE_ARCH_2
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should show architecture <Version> as the plain number in the Arch column" -ForEach @(
             @{ Version = 1 }
             @{ Version = 2 }
@@ -46,6 +58,35 @@ Describe "Show-WslDistroTable" {
         }
     }
 
+    Context "Columns" {
+        <#
+        @need test: Show-WslDistroTable.Columns.Should show number name state and default marker of each distribution
+        :id: TEST_WSL_TABLE_COLUMNS
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
+        It "Should show number name state and default marker of each distribution" {
+            # Arrange
+            $distros = @(
+                [PSCustomObject]@{ Name = "Debian"; State = "Running"; Version = 2; IsDefault = $true }
+                [PSCustomObject]@{ Name = "Ubuntu"; State = "Stopped"; Version = 2; IsDefault = $false }
+            )
+
+            # Act
+            $rows = @(Show-WslDistroTable -Distros $distros)
+
+            # Assert
+            $rows[0].'#' | Should -Be 1
+            $rows[0].Name | Should -Be "Debian"
+            $rows[0].State | Should -BeLike "*Running*"
+            $rows[0].Default | Should -BeLike "*[*]*"
+            $rows[1].'#' | Should -Be 2
+            $rows[1].Name | Should -Be "Ubuntu"
+            $rows[1].State | Should -BeLike "*Stopped*"
+            $rows[1].Default | Should -BeNullOrEmpty
+        }
+    }
+
     Context "Title" {
         BeforeEach {
             Mock Format-SpectreTable { "mocked-table" }
@@ -54,12 +95,24 @@ Describe "Show-WslDistroTable" {
             )
         }
 
+        <#
+        @need test: Show-WslDistroTable.Title.Should title the table with the WSL version
+        :id: TEST_WSL_TABLE_TITLE_WSL_VERSION
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should title the table with the WSL version" {
             Show-WslDistroTable -Distros $script:oneDistro
 
             Should -Invoke Format-SpectreTable -Times 1 -ParameterFilter { $Title -eq "WSL 3.0.1.0" }
         }
 
+        <#
+        @need test: Show-WslDistroTable.Title.Should title the table 'WSL (version unknown)' when the version cannot be read
+        :id: TEST_WSL_TABLE_TITLE_VERSION_UNKNOWN
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should title the table 'WSL (version unknown)' when the version cannot be read" {
             Mock Get-WslPlatformVersion { $null }
 
@@ -117,12 +170,24 @@ Describe "Show-WslDistroTable" {
     }
 
     Context "When no distributions exist" {
+        <#
+        @need test: Show-WslDistroTable.When no distributions exist.Should return no-distributions message when empty
+        :id: TEST_WSL_TABLE_NO_DISTROS
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should return no-distributions message when empty" {
             $result = Show-WslDistroTable -Distros @()
 
             $result | Should -BeLike "*No WSL distributions*"
         }
 
+        <#
+        @need test: Show-WslDistroTable.When no distributions exist.Should return no-distributions message when fetched list is empty
+        :id: TEST_WSL_TABLE_NO_DISTROS_FETCHED
+        :tests: REQ_WSL_TABLE
+        @endneed
+        #>
         It "Should return no-distributions message when fetched list is empty" {
             Mock Get-WslDistroList { @() } -ParameterFilter { $Detailed }
 
@@ -156,6 +221,12 @@ Describe "Select-WslDistro" {
             Mock Write-WarningMsg {}
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should offer the distro names as searchable choices
+        :id: TEST_WSL_PICKER_SEARCHABLE_NAMES
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should offer the distro names as searchable choices" {
             Mock Read-SpectreSelection { "Debian" }
 
@@ -166,6 +237,12 @@ Describe "Select-WslDistro" {
             }
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should offer 'Back to main menu' as the last choice
+        :id: TEST_WSL_PICKER_BACK_LAST
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should offer 'Back to main menu' as the last choice" {
             Mock Read-SpectreSelection { "Debian" }
 
@@ -176,6 +253,12 @@ Describe "Select-WslDistro" {
             }
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should return null without echoing when 'Back to main menu' is chosen
+        :id: TEST_WSL_PICKER_BACK_RETURNS_NOTHING
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should return null without echoing when 'Back to main menu' is chosen" {
             Mock Write-Status {}
             Mock Read-SpectreSelection { "Back to main menu" }
@@ -186,6 +269,12 @@ Describe "Select-WslDistro" {
             Should -Invoke Write-Status -Times 0
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should raise the went-back flag when 'Back to main menu' is chosen
+        :id: TEST_WSL_MENU_LOOP_NO_PAUSE_AFTER_BACK
+        :tests: REQ_WSL_MENU_LOOP, REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should raise the went-back flag when 'Back to main menu' is chosen" {
             $script:WslSkipContinuePause = $false
             Mock Read-SpectreSelection { "Back to main menu" }
@@ -195,6 +284,12 @@ Describe "Select-WslDistro" {
             $script:WslSkipContinuePause | Should -BeTrue
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should leave the went-back flag down on a normal selection
+        :id: TEST_WSL_MENU_LOOP_PAUSE_AFTER_SELECTION
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should leave the went-back flag down on a normal selection" {
             $script:WslSkipContinuePause = $false
             Mock Write-Status {}
@@ -205,6 +300,12 @@ Describe "Select-WslDistro" {
             $script:WslSkipContinuePause | Should -BeFalse
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should return the selected distro name
+        :id: TEST_WSL_PICKER_RETURNS_CHOICE
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should return the selected distro name" {
             Mock Read-SpectreSelection { "Ubuntu" }
 
@@ -213,6 +314,12 @@ Describe "Select-WslDistro" {
             $result | Should -Be "Ubuntu"
         }
 
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should echo the selected distro name after the prompt closes
+        :id: TEST_WSL_PICKER_ECHOES_CHOICE
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
         It "Should echo the selected distro name after the prompt closes" {
             Mock Write-Status {}
             Mock Read-SpectreSelection { "Ubuntu" }
@@ -220,6 +327,24 @@ Describe "Select-WslDistro" {
             Select-WslDistro -Distros $script:twoDistros
 
             Should -Invoke Write-Status -Times 1 -ParameterFilter { $Message -like "*Selected*Ubuntu*" }
+        }
+
+        <#
+        @need test: Select-WslDistro.When prompting interactively.Should echo exactly 'Selected distribution: Ubuntu'
+        :id: TEST_WSL_PICKER_ECHO_TEXT
+        :tests: REQ_WSL_PICKER
+        @endneed
+        #>
+        It "Should echo exactly 'Selected distribution: Ubuntu'" {
+            # Arrange
+            Mock Write-Status {}
+            Mock Read-SpectreSelection { "Ubuntu" }
+
+            # Act
+            Select-WslDistro -Distros $script:twoDistros
+
+            # Assert
+            Should -Invoke Write-Status -Times 1 -Exactly -ParameterFilter { $Message -ceq "Selected distribution: Ubuntu" }
         }
 
         It "Should return null and warn when the prompt is cancelled" {
@@ -248,6 +373,12 @@ Describe "Select-WslDistro" {
             Mock Read-SpectreSelection { "Debian" }
         }
 
+        <#
+        @need test: Select-WslDistro.When in CI without a pre-provided selection.Should return null without prompting
+        :id: TEST_WSL_NO_PROMPT_NO_PICKER
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
         It "Should return null without prompting" {
             $result = Select-WslDistro -Distros $script:twoDistros
 
@@ -255,6 +386,12 @@ Describe "Select-WslDistro" {
             Should -Invoke Read-SpectreSelection -Times 0
         }
 
+        <#
+        @need test: Select-WslDistro.When in CI without a pre-provided selection.Should warn that -Name must be provided
+        :id: TEST_WSL_NO_PROMPT_WARNS_PROVIDE_NAME
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
         It "Should warn that -Name must be provided" {
             Select-WslDistro -Distros $script:twoDistros
 
@@ -268,6 +405,12 @@ Describe "Select-WslDistro" {
             Mock Write-Host {}
         }
 
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should resolve a number without prompting
+        :id: TEST_WSL_CLI_DISTRO_BY_NUMBER
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
         It "Should resolve a number without prompting" {
             $result = Select-WslDistro -Selection "2" -Distros $script:twoDistros
 
@@ -275,6 +418,12 @@ Describe "Select-WslDistro" {
             Should -Invoke Read-SpectreSelection -Times 0
         }
 
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should return a name without prompting
+        :id: TEST_WSL_CLI_DISTRO_BY_NAME
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
         It "Should return a name without prompting" {
             $result = Select-WslDistro -Selection "Debian" -Distros $script:twoDistros
 
@@ -282,6 +431,12 @@ Describe "Select-WslDistro" {
             Should -Invoke Read-SpectreSelection -Times 0
         }
 
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should return null for an out-of-range number
+        :id: TEST_WSL_CLI_DISTRO_NUMBER_OUT_OF_RANGE
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
         It "Should return null for an out-of-range number" {
             $result = Select-WslDistro -Selection "99" -Distros $script:twoDistros
 
@@ -289,6 +444,12 @@ Describe "Select-WslDistro" {
             Should -Invoke Write-Host -ParameterFilter { $Object -like "*Invalid selection*" }
         }
 
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should return null for a name not in the list
+        :id: TEST_WSL_CLI_DISTRO_UNKNOWN_NAME
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
         It "Should return null for a name not in the list" {
             $result = Select-WslDistro -Selection "NonExistent" -Distros $script:twoDistros
 
@@ -296,6 +457,48 @@ Describe "Select-WslDistro" {
             Should -Invoke Write-Host -ParameterFilter { $Object -like "*not found*" }
         }
 
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should refuse the number 0 and name the valid range
+        :id: TEST_WSL_CLI_DISTRO_NAMES_VALID_RANGE
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
+        It "Should refuse the number 0 and name the valid range" {
+            # Arrange
+            Mock Write-ErrorMsg {}
+
+            # Act
+            $result = Select-WslDistro -Selection "0" -Distros $script:twoDistros
+
+            # Assert
+            $result | Should -BeNullOrEmpty
+            Should -Invoke Write-ErrorMsg -Times 1 -Exactly -ParameterFilter { $Message -ceq "Invalid selection number. Must be between 1 and 2." }
+        }
+
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should refuse an unknown name with the exact not-found message
+        :id: TEST_WSL_CLI_DISTRO_NOT_FOUND_TEXT
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
+        It "Should refuse an unknown name with the exact not-found message" {
+            # Arrange
+            Mock Write-ErrorMsg {}
+
+            # Act
+            $result = Select-WslDistro -Selection "NonExistent" -Distros $script:twoDistros
+
+            # Assert
+            $result | Should -BeNullOrEmpty
+            Should -Invoke Write-ErrorMsg -Times 1 -Exactly -ParameterFilter { $Message -ceq "Distribution 'NonExistent' not found." }
+        }
+
+        <#
+        @need test: Select-WslDistro.When selection is pre-provided.Should resolve a number against a fetched list
+        :id: TEST_WSL_CLI_DISTRO_NUMBER_IN_FETCHED_LIST
+        :tests: REQ_WSL_CLI_DISTRO
+        @endneed
+        #>
         It "Should resolve a number against a fetched list" {
             Mock Get-WslDistroList { $script:twoDistros } -ParameterFilter { $Detailed }
 
@@ -364,6 +567,12 @@ Describe "Confirm-DestructiveAction" {
             Mock Test-RunningInCIorTestEnvironment { $false }
         }
 
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should ask with the action text and offer y/N with No as the Enter default
+        :id: TEST_WSL_CONFIRM_ASKS_Y_N
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
         It "Should ask with the action text and offer y/N with No as the Enter default" {
             Mock Read-SpectreText { "y" }
 
@@ -376,6 +585,12 @@ Describe "Confirm-DestructiveAction" {
             }
         }
 
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should escape Spectre markup in the action text
+        :id: TEST_WSL_CONFIRM_ESCAPES_BRACKETS
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
         It "Should escape Spectre markup in the action text" {
             Mock Get-SpectreEscapedText { "ESCAPED" }
             Mock Read-SpectreText { "y" }
@@ -386,6 +601,18 @@ Describe "Confirm-DestructiveAction" {
             Should -Invoke Read-SpectreText -Times 1 -ParameterFilter { $Message -eq "ESCAPED" }
         }
 
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return true on 'y'
+        :id: TEST_WSL_CONFIRM_YES_LOWER
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return true on 'Y'
+        :id: TEST_WSL_CONFIRM_YES_UPPER
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
         It "Should return true on '<_>'" -ForEach @("y", "Y") {
             $script:typedAnswer = $_
             Mock Read-SpectreText { $script:typedAnswer }
@@ -393,6 +620,18 @@ Describe "Confirm-DestructiveAction" {
             Confirm-DestructiveAction -Action "Shut down WSL." | Should -BeTrue
         }
 
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return false on 'n'
+        :id: TEST_WSL_CONFIRM_NO_LOWER
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return false on 'N'
+        :id: TEST_WSL_CONFIRM_NO_UPPER
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
         It "Should return false on '<_>'" -ForEach @("n", "N") {
             $script:typedAnswer = $_
             Mock Read-SpectreText { $script:typedAnswer }
@@ -400,14 +639,43 @@ Describe "Confirm-DestructiveAction" {
             Confirm-DestructiveAction -Action "Shut down WSL." | Should -BeFalse
         }
 
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return false when the prompt is cancelled
+        :id: TEST_WSL_CONFIRM_CANCEL_IS_NO
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
         It "Should return false when the prompt is cancelled" {
             Mock Read-SpectreText { $null }
 
             Confirm-DestructiveAction -Action "Shut down WSL." | Should -BeFalse
         }
+
+        <#
+        @need test: Confirm-DestructiveAction.When prompting interactively.Should return false on any answer other than y
+        :id: TEST_WSL_CONFIRM_OTHER_ANSWER_IS_NO
+        :tests: REQ_WSL_CONFIRM
+        @endneed
+        #>
+        It "Should return false on any answer other than y" {
+            # Arrange
+            Mock Read-SpectreText { "yes" }
+
+            # Act
+            $result = Confirm-DestructiveAction -Action "Shut down WSL."
+
+            # Assert
+            $result | Should -BeFalse
+        }
     }
 
     Context "When in CI" {
+        <#
+        @need test: Confirm-DestructiveAction.When in CI.Should return true without prompting
+        :id: TEST_WSL_NO_PROMPT_CONFIRM_IS_YES
+        :tests: REQ_WSL_NO_PROMPT
+        @endneed
+        #>
         It "Should return true without prompting" {
             Mock Test-RunningInCIorTestEnvironment { $true }
             Mock Read-SpectreText { "n" }
@@ -420,6 +688,12 @@ Describe "Confirm-DestructiveAction" {
 
 Describe "Invoke-WslCommand" {
     Context "When dispatching commands" {
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'list' to Show-WslDistroTable
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_LIST
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'list' to Show-WslDistroTable" {
             Mock Show-WslDistroTable {}
 
@@ -428,6 +702,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Show-WslDistroTable -Times 1
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'install' with Name parameter
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_INSTALL
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'install' with Name parameter" {
             Mock Invoke-CreateDistro {}
 
@@ -436,6 +716,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-CreateDistro -ParameterFilter { $Name -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'clone' with SourceName and TargetName
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_CLONE
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'clone' with SourceName and TargetName" {
             Mock Invoke-CloneDistro {}
 
@@ -444,6 +730,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-CloneDistro -ParameterFilter { $SourceName -eq "Debian" -and $TargetName -eq "Debian-Clone" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'remove' with Name
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_REMOVE
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'remove' with Name" {
             Mock Invoke-RemoveDistro {}
 
@@ -452,6 +744,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-RemoveDistro -ParameterFilter { $Name -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'update' with Name
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_UPDATE
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'update' with Name" {
             Mock Invoke-UpdateDistro {}
 
@@ -460,6 +758,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-UpdateDistro -ParameterFilter { $Name -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'compact' with Name and Distros
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_COMPACT
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'compact' with Name and Distros" {
             # Arrange
             Mock Invoke-CompactDistro {}
@@ -472,7 +776,13 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-CompactDistro -Times 1 -ParameterFilter { $Name -eq "Debian" -and $null -ne $Distros }
         }
 
-        It "Should dispatch 'setup-user' with DistroName, Username, and Password" {
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'setup-user' with DistroName Username and Password
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SETUP_USER
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should dispatch 'setup-user' with DistroName Username and Password" {
             Mock Invoke-SetupUser {}
 
             Invoke-WslCommand -Command "setup-user" -Name "Debian" -Username "testuser" -Password "pass123"
@@ -480,6 +790,29 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-SetupUser -ParameterFilter { $DistroName -eq "Debian" -and $Username -eq "testuser" -and $Password -eq "pass123" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'configure-wsl'
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_CONFIGURE_WSL
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should dispatch 'configure-wsl'" {
+            # Arrange
+            Mock Invoke-ConfigureWslDefault {}
+
+            # Act
+            Invoke-WslCommand -Command "configure-wsl"
+
+            # Assert
+            Should -Invoke Invoke-ConfigureWslDefault -Times 1 -Exactly
+        }
+
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'setup-proxy' with DistroName
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SETUP_PROXY
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'setup-proxy' with DistroName" {
             Mock Invoke-SetupProxy {}
 
@@ -488,6 +821,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-SetupProxy -ParameterFilter { $DistroName -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'setup-ca' with DistroName and Subject
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SETUP_CA
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'setup-ca' with DistroName and Subject" {
             Mock Invoke-SetupCa {}
 
@@ -510,6 +849,24 @@ Describe "Invoke-WslCommand" {
             Invoke-WslCommand -Command "setup-ca" -Name "Debian" -Remove
 
             Should -Invoke Invoke-SetupCa -ParameterFilter { $DistroName -eq "Debian" -and $Remove }
+        }
+
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'setup-dev-stack' with DistroName
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SETUP_DEV_STACK
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
+        It "Should dispatch 'setup-dev-stack' with DistroName" {
+            # Arrange
+            Mock Write-Host {}
+            Mock Install-WslDevStack { $true }
+
+            # Act
+            Invoke-WslCommand -Command "setup-dev-stack" -Name "d"
+
+            # Assert
+            Should -Invoke Install-WslDevStack -Times 1 -Exactly -ParameterFilter { $DistroName -eq "d" }
         }
 
         It "Should dispatch 'setup-dev-stack' with the default runtime podman and no Claude Code" {
@@ -583,6 +940,12 @@ Describe "Invoke-WslCommand" {
             $act | Should -Throw "*does not belong to the set*"
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should reject a runtime other than podman or docker
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_REFUSES_RUNTIME
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should reject a runtime other than podman or docker" {
             Mock Install-WslDevStack { $true }
 
@@ -592,6 +955,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Install-WslDevStack -Times 0
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'sync-ssh-config' with DistroName
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SYNC_SSH_CONFIG
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'sync-ssh-config' with DistroName" {
             Mock Invoke-SyncSshConfig {}
 
@@ -600,6 +969,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-SyncSshConfig -ParameterFilter { $DistroName -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'repair-interop' with DistroName
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_REPAIR_INTEROP
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'repair-interop' with DistroName" {
             Mock Invoke-RepairInterop {}
 
@@ -608,6 +983,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-RepairInterop -ParameterFilter { $DistroName -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'terminate' with Name
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_TERMINATE
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'terminate' with Name" {
             Mock Invoke-TerminateDistro {}
 
@@ -616,6 +997,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-TerminateDistro -ParameterFilter { $Name -eq "Debian" }
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'shell' with Name
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SHELL
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'shell' with Name" {
             Mock Invoke-OpenDistroShell {}
 
@@ -624,7 +1011,13 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-OpenDistroShell -ParameterFilter { $Name -eq "Debian" }
         }
 
-        It "Should accept 'refresh', skip the continue pause and fetch nothing" {
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should accept 'refresh' and skip the continue pause and fetch nothing
+        :id: TEST_WSL_MENU_LOOP_REFRESH_SKIPS_PAUSE
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
+        It "Should accept 'refresh' and skip the continue pause and fetch nothing" {
             $script:WslSkipContinuePause = $false
             Mock Get-WslDistroList {}
 
@@ -634,6 +1027,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Get-WslDistroList -Times 0
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'shutdown'
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_SHUTDOWN
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'shutdown'" {
             Mock Invoke-ShutdownWsl {}
 
@@ -642,6 +1041,12 @@ Describe "Invoke-WslCommand" {
             Should -Invoke Invoke-ShutdownWsl -Times 1
         }
 
+        <#
+        @need test: Invoke-WslCommand.When dispatching commands.Should dispatch 'update-wsl'
+        :id: TEST_WSL_CLI_COMMAND_DISPATCH_UPDATE_WSL
+        :tests: REQ_WSL_CLI_COMMAND
+        @endneed
+        #>
         It "Should dispatch 'update-wsl'" {
             Mock Invoke-UpdateWsl {}
 
@@ -887,6 +1292,12 @@ Describe "Invoke-RemoveDistro" {
             Should -Invoke Remove-WslDistro -Times 0
         }
 
+        <#
+        @need test: Invoke-RemoveDistro.When confirmation is denied.Should report the cancellation and skip the continue pause
+        :id: TEST_WSL_MENU_LOOP_NO_PAUSE_AFTER_NO
+        :tests: REQ_WSL_MENU_LOOP
+        @endneed
+        #>
         It "Should report the cancellation and skip the continue pause" {
             $script:WslSkipContinuePause = $false
 

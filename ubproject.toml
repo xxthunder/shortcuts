@@ -236,6 +236,19 @@ get_oneline_needs = false
 get_need_id_refs = false
 get_multiline_needs = true
 
+[codelinks.projects.wsl-manager-wrapper-tests]
+remote_url_pattern = "https://github.com/xxthunder/shortcuts/blob/{commit}/{path}#L{line}"
+
+[codelinks.projects.wsl-manager-wrapper-tests.source_discover]
+src_dir = "tools/wsl-manager"
+include = ["wsl-manager.bat.Tests.ps1"]
+comment_type = "powershell"
+
+[codelinks.projects.wsl-manager-wrapper-tests.analyse]
+get_oneline_needs = false
+get_need_id_refs = false
+get_multiline_needs = true
+
 # Pester results (SC-073d).
 [test_reports]
 deterministic_case_ids = true
