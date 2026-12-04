@@ -197,6 +197,32 @@ get_oneline_needs = false
 get_need_id_refs = false
 get_multiline_needs = true
 
+[codelinks.projects.wsl-manager]
+remote_url_pattern = "https://github.com/xxthunder/shortcuts/blob/{commit}/{path}#L{line}"
+
+[codelinks.projects.wsl-manager.source_discover]
+src_dir = "lib/wsl"
+include = ["manager.ps1", "commands.ps1", "exec.ps1", "core.ps1"]
+comment_type = "powershell"
+
+[codelinks.projects.wsl-manager.analyse]
+get_oneline_needs = false
+get_need_id_refs = false
+get_multiline_needs = true
+
+[codelinks.projects.wsl-manager-tests]
+remote_url_pattern = "https://github.com/xxthunder/shortcuts/blob/{commit}/{path}#L{line}"
+
+[codelinks.projects.wsl-manager-tests.source_discover]
+src_dir = "lib/wsl"
+include = ["manager.Tests.ps1", "commands.Tests.ps1", "exec.Tests.ps1", "core.Tests.ps1"]
+comment_type = "powershell"
+
+[codelinks.projects.wsl-manager-tests.analyse]
+get_oneline_needs = false
+get_need_id_refs = false
+get_multiline_needs = true
+
 [codelinks.projects.update-scoop-wrapper-tests]
 remote_url_pattern = "https://github.com/xxthunder/shortcuts/blob/{commit}/{path}#L{line}"
 

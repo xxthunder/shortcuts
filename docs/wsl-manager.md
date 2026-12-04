@@ -47,6 +47,7 @@ WSL Manager is a PowerShell tool for managing Windows Subsystem for Linux (WSL) 
   - [Library Usage](#library-usage)
   - [Configuration Files](#configuration-files)
 - [Architecture](#architecture)
+- [Requirements and traces](#requirements-and-traces)
 - [Additional Resources](#additional-resources)
 
 ---
@@ -1091,6 +1092,17 @@ WSL Manager is part of the C4 model of the whole repository in Structurizr DSL: 
 - [Architecture model (C4, Structurizr)](architecture/README.md)
 
 ---
+
+## Requirements and traces
+
+What WSL Manager does, stated as requirements, and where the code implements and tests each of them.
+
+```{toctree}
+:maxdepth: 1
+
+Requirements <requirements/wsl-manager>
+Traces <traceability/wsl-manager>
+```
 
 ## Additional Resources
 

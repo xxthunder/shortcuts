@@ -289,7 +289,7 @@ Manually delete these folders if desired:
 - **[Architecture](architecture/README.md)**: Diagrams and Architecture Decision Records (ADRs)
 - **[Roadmap](roadmap.md)**: Project vision and future direction
 - **[Backlog](backlog/README.md)**: Current work items, priorities, and completed features
-- **Requirements and traces**: The requirements of the tools and the code and tests that implement and test them, below each tool's documentation; px-proxy ([requirements](requirements/px-proxy.md), [traces](traceability/px-proxy.md)) and update-scoop ([requirements](requirements/update-scoop.md), [traces](traceability/update-scoop.md)); the [traceability report](traceability/report.md) with the totals and the trace graph
+- **Requirements and traces**: The requirements of the tools and the code and tests that implement and test them, below each tool's documentation; px-proxy ([requirements](requirements/px-proxy.md), [traces](traceability/px-proxy.md)), update-scoop ([requirements](requirements/update-scoop.md), [traces](traceability/update-scoop.md)) and WSL Manager ([requirements](requirements/wsl-manager.md), [traces](traceability/wsl-manager.md)); the [traceability report](traceability/report.md) with the totals and the trace graph
 
 Build the published documentation locally with [uv](https://docs.astral.sh/uv/); CI runs the same command:
 
