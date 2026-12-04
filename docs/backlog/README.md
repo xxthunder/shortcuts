@@ -48,7 +48,6 @@
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
-- [SC-066a — wsl-manager applies the dev-stack role to a distribution](sc-066a.md)
 - [SC-066 — wsl-manager hands the Linux side of a distribution to Ansible](sc-066.md)
 - [SC-001 — Backlog refinement](sc-001.md)
 
@@ -76,6 +75,7 @@
 - [SC-069 — Remove Flow Launcher](sc-069.md)
 - [SC-068 — Distribution table: tell the WSL architecture from the WSL version](sc-068.md)
 - [SC-067 — px starts at logon](sc-067.md)
+- [SC-066a — wsl-manager applies the dev-stack role to a distribution](sc-066a.md)
 - [SC-064 — Update WSL itself from wsl-manager](sc-064.md)
 - [SC-063 — setup-docker fails on WSL 3.0 at systemd-binfmt](sc-063.md)
 - [SC-062 — Document the repository architecture as a C4 model in Structurizr DSL](sc-062.md)
