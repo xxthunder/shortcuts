@@ -39,6 +39,11 @@ function Install-WslDevStack {
     .PARAMETER Username
         Optional user for the setup. Default: the default user from /etc/wsl.conf.
 
+    .PARAMETER VarsFile
+        Optional YAML file with extra variables for the dev-stack role. A relative path
+        resolves against the current folder. The file must be on a Windows drive: the
+        distribution reads it through its /mnt mount.
+
     .OUTPUTS
         System.Boolean
         Returns $true if the role was applied, $false otherwise.
@@ -48,6 +53,9 @@ function Install-WslDevStack {
 
     .EXAMPLE
         Install-WslDevStack -DistroName "Debian" -Runtime docker -ClaudeCode -Confirm:$false
+
+    .EXAMPLE
+        Install-WslDevStack -DistroName "Debian" -VarsFile .\dev-stack-vars.yml
     #>
     [CmdletBinding(SupportsShouldProcess)]
     param(
@@ -63,11 +71,23 @@ function Install-WslDevStack {
         [switch]$ClaudeCode,
 
         [Parameter(Mandatory = $false)]
-        [string]$Username
+        [string]$Username,
+
+        [Parameter(Mandatory = $false)]
+        [string]$VarsFile
     )
 
     if ($Username) {
         $Username = $Username.Trim()
+    }
+
+    $mountPath = $null
+    if ($VarsFile) {
+        $fullPath = [System.IO.Path]::GetFullPath($VarsFile, (Get-Location).ProviderPath)
+        $mountPath = ConvertTo-WslMountPath -Path $fullPath
+        if (-not (Test-Path -LiteralPath $fullPath -PathType Leaf)) {
+            throw "Vars file not found: $fullPath"
+        }
     }
 
     # 1. Validate distribution exists
@@ -184,6 +204,9 @@ To use $self, first remove $other, or use a separate WSL distribution.
             "--username=$Username",
             "--claude-code=$claudeValue"
         )
+        if ($mountPath) {
+            $scriptArgs += "'--vars-file=" + $mountPath.Replace("'", "''") + "'"
+        }
 
         # The run takes minutes: show apt's and Ansible's progress
         $exitCode = Invoke-WslDistroScript -ScriptPath $scriptPath -DistroName $DistroName -Arguments $scriptArgs -StopAtError $false -PrintCommand $false -ShowOutput
@@ -214,7 +237,7 @@ To use $self, first remove $other, or use a separate WSL distribution.
                 throw "Installation of the dev-stack role (ansible-galaxy role install) failed. Check network and proxy."
             }
             4 {
-                throw "Argument error. Required parameters are missing or invalid."
+                throw "Argument error. Required parameters are missing or invalid, or the vars file is not readable."
             }
             5 {
                 throw "The dev-stack playbook (ansible-playbook) failed. Read the Ansible output above."

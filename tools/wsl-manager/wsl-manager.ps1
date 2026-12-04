@@ -17,7 +17,7 @@
       setup-user       Create a user account with sudo privileges
       setup-proxy      Configure corporate proxy settings
       setup-ca         Install or remove corporate root CA certificates, found by URL or by name
-      setup-dev-stack  Set up the container runtime, DevPod and optionally Claude Code with Ansible (-Runtime podman|docker, -ClaudeCode)
+      setup-dev-stack  Set up the container runtime, DevPod and optionally Claude Code with Ansible (-Runtime podman|docker, -ClaudeCode, -VarsFile <path>)
       sync-ssh-config  Copy DevPod SSH config blocks to the Windows SSH config
       repair-interop   Repair Windows interop configuration in wsl.conf
       terminate        Stop a running distribution
@@ -74,6 +74,10 @@
 
 .PARAMETER ClaudeCode
     Also installs Claude Code (used with setup-dev-stack).
+
+.PARAMETER VarsFile
+    A YAML file with extra variables for the dev-stack role (used with setup-dev-stack).
+    The file must be on a Windows drive.
 
 .PARAMETER Url
     HTTPS URLs whose certificate chain root is installed (used with setup-ca), e.g.
@@ -139,9 +143,10 @@ param(
     [switch]$Remove,
     [ValidateSet("podman", "docker")]
     [string]$Runtime = "podman",
-    [switch]$ClaudeCode
+    [switch]$ClaudeCode,
+    [string]$VarsFile = ""
 )
 
 . "$PSScriptRoot\..\..\lib\wsl\manager.ps1"
 
-Invoke-WslManager -Command $Command -Name $Name -TargetName $TargetName -Username $Username -Password $Password -Url $Url -Subject $Subject -Remove:$Remove -Runtime $Runtime -ClaudeCode:$ClaudeCode
+Invoke-WslManager -Command $Command -Name $Name -TargetName $TargetName -Username $Username -Password $Password -Url $Url -Subject $Subject -Remove:$Remove -Runtime $Runtime -ClaudeCode:$ClaudeCode -VarsFile $VarsFile
