@@ -10,6 +10,7 @@
 ## Table of Contents
 
 ### Open
+- [SC-101 — testrunner.ps1 exits 1 on a failure when started with pwsh -File](sc-101.md)
 - [SC-100 — keypirinha-free tests pass when the runner starts from a UNC path](sc-100.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)
 - [SC-095 — setup-dev-stack polish from the SC-066a review](sc-095.md)
