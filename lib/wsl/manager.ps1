@@ -66,6 +66,7 @@ function Show-WslMenu {
         "Install new distribution"          = "install"
         "Clone distribution"                = "clone"
         "Update distribution"               = "update"
+        "Compact distribution"              = "compact"
         "Remove distribution"               = "remove"
         "Setup user account"                = "setup-user"
         "Setup dev stack (Ansible)"         = "setup-dev-stack"
@@ -168,7 +169,7 @@ function Invoke-WslManager {
     [CmdletBinding()]
     param(
         [Parameter(Position = 0)]
-        [ValidateSet("list", "install", "shell", "clone", "remove", "update", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "")]
+        [ValidateSet("list", "install", "shell", "clone", "remove", "update", "compact", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "")]
         [string]$Command = "",
 
         [Parameter(Position = 1)]

@@ -14,6 +14,7 @@
       clone            Clone (export/import) an existing distribution
       remove           Unregister and delete a distribution
       update           Update packages in a distribution
+      compact          Give the disk space a distribution has freed back to Windows (shuts down WSL, sparse image, fstrim)
       setup-user       Create a user account with sudo privileges
       setup-proxy      Configure corporate proxy settings
       setup-ca         Install or remove corporate root CA certificates, found by URL or by name
@@ -28,7 +29,7 @@
     When called without a command, enters an interactive menu.
 
 .PARAMETER Command
-    The command to execute: list, install, shell, clone, remove, update, setup-user, setup-proxy, setup-ca, setup-dev-stack, sync-ssh-config, repair-interop, terminate, shutdown, update-wsl, configure-wsl.
+    The command to execute: list, install, shell, clone, remove, update, compact, setup-user, setup-proxy, setup-ca, setup-dev-stack, sync-ssh-config, repair-interop, terminate, shutdown, update-wsl, configure-wsl.
     If not specified, enters interactive mode.
 
 .PARAMETER Name
@@ -127,7 +128,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet("list", "install", "shell", "clone", "remove", "update", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "")]
+    [ValidateSet("list", "install", "shell", "clone", "remove", "update", "compact", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "")]
     [string]$Command = "",
 
     [Parameter(Position = 1)]

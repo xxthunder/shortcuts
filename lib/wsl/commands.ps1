@@ -348,6 +348,56 @@ function Invoke-UpdateDistro {
     Update-WslDistro -Name $selectedName -Confirm:$false
 }
 
+function Invoke-CompactDistro {
+    <#
+    .SYNOPSIS
+        Handles the compact distribution workflow.
+    .DESCRIPTION
+        Makes the disk image of a WSL 2 distribution sparse, runs fstrim as root on / and prints
+        the size of the image on the Windows drive before and after. WSL keeps the image of a
+        stopped distribution in use until it shuts down, so the command shuts down all of WSL
+        first. It names the running distributions and asks before it does.
+    .PARAMETER Name
+        The name or number of the distribution to compact. If not provided, user is prompted.
+    .PARAMETER Distros
+        Optional pre-fetched list of distributions. If provided, skips fetching and reprinting the table.
+    #>
+    [CmdletBinding()]
+    param(
+        [string]$Name = "",
+        [PSCustomObject[]]$Distros = $null
+    )
+
+    $selectedName = Select-WslDistro -Selection $Name -Distros $Distros
+    if ($null -eq $selectedName) { return }
+
+    if (-not (Test-Wsl2Version -DistroName $selectedName)) {
+        Write-ErrorMsg "Distribution '$selectedName' is not a WSL 2 distribution; only WSL 2 keeps its file system in a disk image."
+        return
+    }
+
+    $before = Get-WslDistroImageSize -DistroName $selectedName
+
+    if (-not (Confirm-WslShutdown -Purpose "Shut down WSL to compact '$selectedName'.")) {
+        Write-Status "Cancelled."
+        $script:WslSkipContinuePause = $true
+        return
+    }
+
+    Stop-WslSubsystem -Confirm:$false
+
+    if (-not (Set-WslDistroSparse -Name $selectedName)) {
+        throw "Could not make the disk image of '$selectedName' sparse."
+    }
+
+    Invoke-WslDistroTrim -Name $selectedName
+
+    $after = Get-WslDistroImageSize -DistroName $selectedName
+    $culture = [System.Globalization.CultureInfo]::InvariantCulture
+    Write-Status ("Disk image before: {0} GiB" -f ($before / 1GB).ToString("N2", $culture))
+    Write-Status ("Disk image after: {0} GiB" -f ($after / 1GB).ToString("N2", $culture))
+}
+
 function Invoke-TerminateDistro {
     <#
     .SYNOPSIS
@@ -891,6 +941,39 @@ function Invoke-ConfigureWslDefault {
     Write-Success "Done."
 }
 
+function Confirm-WslShutdown {
+    <#
+    .SYNOPSIS
+        Asks the user to confirm a shutdown of WSL, naming the running distributions.
+    .DESCRIPTION
+        Reads the running distributions and asks through Confirm-DestructiveAction. The
+        action text starts with the purpose and then lists the distributions that the
+        shutdown stops, or says that none run.
+    .PARAMETER Purpose
+        The sentence that says why WSL shuts down, for example "Shut down WSL."
+    .OUTPUTS
+        [bool] What Confirm-DestructiveAction returns.
+    #>
+    [CmdletBinding()]
+    [OutputType([bool])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$Purpose
+    )
+
+    $allDistros = @(Get-WslDistroList -Detailed)
+    $runningDistros = @($allDistros | Where-Object { $_.State -eq "Running" })
+
+    $action = if ($runningDistros.Count -gt 0) {
+        "$Purpose Running distributions that will be stopped: $($runningDistros.Name -join ', ')."
+    }
+    else {
+        "$Purpose No distributions are running."
+    }
+
+    return (Confirm-DestructiveAction -Action $action)
+}
+
 function Invoke-ShutdownWsl {
     <#
     .SYNOPSIS
@@ -903,17 +986,7 @@ function Invoke-ShutdownWsl {
     [CmdletBinding()]
     param()
 
-    $allDistros = @(Get-WslDistroList -Detailed)
-    $runningDistros = @($allDistros | Where-Object { $_.State -eq "Running" })
-
-    $action = if ($runningDistros.Count -gt 0) {
-        "Shut down WSL. Running distributions that will be stopped: $($runningDistros.Name -join ', ')."
-    }
-    else {
-        "Shut down WSL. No distributions are running."
-    }
-
-    if (-not (Confirm-DestructiveAction -Action $action)) {
+    if (-not (Confirm-WslShutdown -Purpose "Shut down WSL.")) {
         Write-Status "Cancelled."
         $script:WslSkipContinuePause = $true
         return
@@ -998,7 +1071,7 @@ function Invoke-WslCommand {
     [CmdletBinding()]
     param(
         [Parameter(Mandatory = $true)]
-        [ValidateSet("list", "install", "shell", "clone", "remove", "update", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "refresh")]
+        [ValidateSet("list", "install", "shell", "clone", "remove", "update", "compact", "setup-user", "setup-proxy", "setup-ca", "setup-dev-stack", "sync-ssh-config", "repair-interop", "terminate", "shutdown", "update-wsl", "configure-wsl", "refresh")]
         [string]$Command,
 
         [string]$Name = "",
@@ -1033,6 +1106,9 @@ function Invoke-WslCommand {
         }
         "update" {
             Invoke-UpdateDistro -Name $Name -Distros $Distros
+        }
+        "compact" {
+            Invoke-CompactDistro -Name $Name -Distros $Distros
         }
         "setup-user" {
             Invoke-SetupUser -DistroName $Name -Username $Username -Password $Password -Distros $Distros
