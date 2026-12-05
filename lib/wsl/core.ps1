@@ -7,6 +7,12 @@
 # Source dependencies
 . "$PSScriptRoot\..\utils\utils.ps1"
 
+<#
+@need impl: Test-WslInstalled
+:id: IMPL_WSL_TEST_WSLINSTALLED
+:implements: REQ_WSL_WSL2
+@endneed
+#>
 function Test-WslInstalled {
     <#
     .SYNOPSIS
@@ -34,6 +40,12 @@ function Test-WslInstalled {
     }
 }
 
+<#
+@need impl: Assert-Wsl2Installed
+:id: IMPL_WSL_ASSERT_WSL2INSTALLED
+:implements: REQ_WSL_WSL2
+@endneed
+#>
 function Assert-Wsl2Installed {
     <#
     .SYNOPSIS
@@ -113,6 +125,12 @@ function Format-WslPlatformVersion {
     return "WSL (version unknown)"
 }
 
+<#
+@need impl: Get-WslDistroList
+:id: IMPL_WSL_GET_WSLDISTROLIST
+:implements: REQ_WSL_TABLE
+@endneed
+#>
 function Get-WslDistroList {
     <#
     .SYNOPSIS
