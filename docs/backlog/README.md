@@ -49,7 +49,6 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
-- [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
@@ -58,6 +57,7 @@
 - [SC-001 — Backlog refinement](sc-001.md)
 
 ### Done
+- [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
 - [SC-097 — The install removes Keypirinha or splits Alt+Space and Win+Alt+Space with it](sc-097.md)
 - [SC-093 — The px-proxy runbook says that px 0.13.2 and later fall back like the browser](sc-093.md)
