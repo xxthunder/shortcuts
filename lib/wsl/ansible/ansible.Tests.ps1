@@ -34,8 +34,8 @@ Describe "requirements.yml" {
         $script:Req | Should -Match '(?m)^\s*(-\s+)?scm:\s*["'']?git["'']?\s*$'
     }
 
-    It "Should pin version v1.8.0" {
-        $script:Req | Should -Match '(?m)^\s*(-\s+)?version:\s*["'']?v1\.8\.0["'']?\s*$'
+    It "Should pin version v1.9.0" {
+        $script:Req | Should -Match '(?m)^\s*(-\s+)?version:\s*["'']?v1\.9\.0["'']?\s*$'
     }
 
     It "Should name the role dev_stack" {

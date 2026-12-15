@@ -805,14 +805,14 @@ The file overrides every value of the playbook, because Ansible gives extra vari
 
 The role installs in a WSL distribution:
 - **Distribution upgrade**: `apt dist-upgrade` brings the whole distribution current, not only the dev stack packages
-- **Base packages**: `ca-certificates`, `tmux`, `git-lfs` and `curl`
+- **Base packages**: `ca-certificates`, `tmux`, `git-lfs`, `curl` and `wget`
 - **Container runtime**: rootless Podman by default (with `podman-docker`, `slirp4netns` and `uidmap`; the user's `podman.socket` with linger; `DOCKER_HOST` in `~/.profile` and `~/.zprofile`), or Docker Engine on Debian with the user in the `docker` group
 - **DevPod**: the CLI, and wsl-manager then adds and selects its `docker` provider
 - **uv** and **gh**
 - **zsh** with oh-my-zsh as the login shell
 - **Claude Code**, only with `-ClaudeCode`
 
-The role is pinned to the tag in `lib/wsl/ansible/requirements.yml` (`v1.8.0` at the time of writing). A new role release is a version bump there; the next run of the command takes it in.
+The role is pinned to the tag in `lib/wsl/ansible/requirements.yml` (`v1.9.0` at the time of writing). A new role release is a version bump there; the next run of the command takes it in.
 
 #### Distributions set up by the former commands
 
