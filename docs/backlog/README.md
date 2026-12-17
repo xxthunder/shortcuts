@@ -10,7 +10,6 @@
 ## Table of Contents
 
 ### Open
-- [SC-102 — setup-proxy shows the PAC proxy after an earlier web request](sc-102.md)
 - [SC-101 — testrunner.ps1 exits 1 on a failure when started with pwsh -File](sc-101.md)
 - [SC-100 — keypirinha-free tests pass when the runner starts from a UNC path](sc-100.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)
@@ -50,6 +49,7 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
+- [SC-102 — setup-proxy shows the PAC proxy after an earlier web request](sc-102.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
