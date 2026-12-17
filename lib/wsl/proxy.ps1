@@ -6,6 +6,63 @@
 # Source dependencies
 . "$PSScriptRoot\..\utils\utils.ps1"
 
+function Get-PacProxyInNewProcess {
+    <#
+    .SYNOPSIS
+        Looks up the PAC-resolved proxy in a new PowerShell process.
+
+    .DESCRIPTION
+        Calls Get-ProxyFromPac in a process of its own, so that the lookup is always the
+        first system-proxy lookup of that process. A web request earlier in the calling
+        session, such as the one of setup-ca, does not change the result. The calling
+        session and its proxy variables stay unchanged.
+
+    .PARAMETER InternetSettings
+        The Windows Internet Settings object. Only its AutoConfigURL property is used.
+
+    .PARAMETER ProbeUrl
+        The URL the PAC file resolves.
+
+    .OUTPUTS
+        System.Collections.Hashtable
+        The result of Get-ProxyFromPac (ProxyUrl, IsDirect), or $null when there is no PAC
+        or the lookup process failed.
+
+    .EXAMPLE
+        Get-PacProxyInNewProcess -InternetSettings (Get-InternetSettingsFromRegistry) -ProbeUrl "https://www.microsoft.com"
+    #>
+    [CmdletBinding()]
+    [OutputType([hashtable])]
+    param(
+        [Parameter(Mandatory = $true)]
+        [PSCustomObject]$InternetSettings,
+
+        [Parameter(Mandatory = $true)]
+        [ValidateNotNullOrEmpty()]
+        [string]$ProbeUrl
+    )
+
+    # Only AutoConfigURL goes over; Select-Object gives $null when the property is missing.
+    $settings = $InternetSettings | Select-Object -Property AutoConfigURL
+    $setProxyPath = Join-Path $PSScriptRoot "..\..\tools\proxy\setProxy.ps1"
+
+    # .NET decides once per process where the system proxy comes from, so the lookup
+    # needs a process of its own. pwsh is called directly, not through Invoke-CommandLine:
+    # that takes a string, and here objects go in and come back.
+    $result = pwsh -NoProfile -NonInteractive -Command {
+        param($SetProxyPath, $Settings, $Url)
+        $env:SETPROXY_LIBRARY_MODE = '1'
+        . $SetProxyPath
+        Get-ProxyFromPac -InternetSettings $Settings -ProbeUrl $Url
+    } -args $setProxyPath, $settings, $ProbeUrl
+
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "The PAC lookup process failed (exit code $LASTEXITCODE). No PAC proxy detected."
+        return $null
+    }
+    return $result
+}
+
 function Install-WslProxy {
     <#
     .SYNOPSIS
@@ -89,7 +146,7 @@ function Install-WslProxy {
             $pxRunning = Test-PxProxyAvailable -PxEndpoint $pxEndpoint
 
             $internetSettings = Get-InternetSettingsFromRegistry
-            $pacResult = Get-ProxyFromPac -InternetSettings $internetSettings -ProbeUrl "https://www.microsoft.com"
+            $pacResult = Get-PacProxyInNewProcess -InternetSettings $internetSettings -ProbeUrl "https://www.microsoft.com"
 
             # Classify the PAC outcome for both the findings block and the branching.
             $pacHasProxy = ($null -ne $pacResult) -and (-not $pacResult.IsDirect) -and (-not [string]::IsNullOrWhiteSpace($pacResult.ProxyUrl))

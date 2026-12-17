@@ -20,6 +20,88 @@ AfterAll {
     Stop-SutIsolation
 }
 
+Describe "Get-PacProxyInNewProcess" {
+    Context "Lookup process result" {
+        It "Should return the proxy the lookup process reports" {
+            # Arrange
+            Mock pwsh { $global:LASTEXITCODE = 0; return @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            $settings = [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" }
+
+            # Act
+            $result = Get-PacProxyInNewProcess -InternetSettings $settings -ProbeUrl "https://www.microsoft.com"
+
+            # Assert
+            $result.ProxyUrl | Should -Be "http://proxy.corp.com:8080"
+            $result.IsDirect | Should -BeFalse
+        }
+
+        It "Should return DIRECT when the lookup process reports no proxy is needed" {
+            # Arrange
+            Mock pwsh { $global:LASTEXITCODE = 0; return @{ ProxyUrl = $null; IsDirect = $true } }
+            $settings = [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" }
+
+            # Act
+            $result = Get-PacProxyInNewProcess -InternetSettings $settings -ProbeUrl "https://www.microsoft.com"
+
+            # Assert
+            $result.IsDirect | Should -BeTrue
+            $result.ProxyUrl | Should -BeNullOrEmpty
+        }
+    }
+
+    Context "No PAC in the Internet Settings" {
+        It "Should return nothing and not throw when the settings have no AutoConfigURL, also in strict mode" {
+            # Arrange
+            # The mock runs the script block it was given, with the arguments after -args,
+            # in this process, so the block's own lines run under strict mode as well.
+            Mock pwsh {
+                $global:LASTEXITCODE = 0
+                $blockIndex = ($args | ForEach-Object { $_ -is [scriptblock] }).IndexOf($true)
+                $argsIndex = [array]::IndexOf($args, '-args')
+                $blockArgs = @($args[($argsIndex + 1)..($args.Count - 1)] | ForEach-Object { $_ })
+                $savedLibraryMode = $env:SETPROXY_LIBRARY_MODE
+                try {
+                    & $args[$blockIndex] @blockArgs
+                }
+                finally {
+                    if ($null -eq $savedLibraryMode) {
+                        Remove-Item Env:\SETPROXY_LIBRARY_MODE -ErrorAction SilentlyContinue
+                    }
+                    else {
+                        $env:SETPROXY_LIBRARY_MODE = $savedLibraryMode
+                    }
+                }
+            }
+            $settings = [PSCustomObject]@{ ProxyEnable = 0 }
+
+            # Act
+            $result = & {
+                Set-StrictMode -Version Latest
+                Get-PacProxyInNewProcess -InternetSettings $settings -ProbeUrl "https://www.microsoft.com"
+            }
+
+            # Assert
+            $result | Should -BeNullOrEmpty
+        }
+    }
+
+    Context "Lookup process fails" {
+        It "Should warn once and return nothing when the lookup process fails" {
+            # Arrange
+            Mock pwsh { $global:LASTEXITCODE = 1 }
+            Mock Write-Warning { }
+            $settings = [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" }
+
+            # Act
+            $result = Get-PacProxyInNewProcess -InternetSettings $settings -ProbeUrl "https://www.microsoft.com"
+
+            # Assert
+            $result | Should -BeNullOrEmpty
+            Should -Invoke Write-Warning -Times 1 -Exactly -ParameterFilter { $Message -like "*PAC*" }
+        }
+    }
+}
+
 Describe "Install-WslProxy" {
     BeforeEach {
         Mock Assert-WslDistroExists { }
@@ -41,7 +123,7 @@ Describe "Install-WslProxy" {
     Context "Auto-terminate after successful proxy configuration" {
         It "Should terminate the distribution on success so a fresh shell picks up env vars" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false
 
@@ -58,7 +140,7 @@ Describe "Install-WslProxy" {
 
         It "Should not terminate when configuration fails" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
             Mock Invoke-WslDistroScript { $global:LASTEXITCODE = 2; return 2 }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false -ErrorAction SilentlyContinue | Out-Null
@@ -68,7 +150,7 @@ Describe "Install-WslProxy" {
 
         It "Should return true and emit a warning (not error) when Stop-WslDistro throws after a successful configuration" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
             Mock Stop-WslDistro { throw "Failed to terminate distribution 'Debian' after 3 attempts." }
             Mock Write-Warning { }
 
@@ -82,10 +164,26 @@ Describe "Install-WslProxy" {
         }
     }
 
+    Context "Auto - PAC lookup input" {
+        It "Should look the PAC proxy up with the Windows Internet Settings" {
+            # Arrange
+            Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+
+            # Act
+            Install-WslProxy -DistroName "Debian" -Confirm:$false
+
+            # Assert
+            Should -Invoke Get-PacProxyInNewProcess -Times 1 -Exactly -ParameterFilter {
+                $InternetSettings.AutoConfigURL -eq "http://pac.corp.com/proxy.pac"
+            }
+        }
+    }
+
     Context "Auto — PAC resolves to proxy URL, no credentials" {
         It "Should confirm detected proxy and call setup-proxy.sh with proxy URL" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
 
             $originalNoProxy = $env:NO_PROXY
             try {
@@ -110,7 +208,7 @@ Describe "Install-WslProxy" {
     Context "Auto — PAC resolves to proxy URL, with Basic credentials" {
         It "Should embed credentials in proxy URL" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
             Mock Get-ProxyCredentialsFromUser { "user1:p%40ss@" }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false
@@ -122,7 +220,7 @@ Describe "Install-WslProxy" {
 
         It "Should pass the Windows username as the credential-prompt default" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false
 
@@ -136,7 +234,7 @@ Describe "Install-WslProxy" {
         BeforeEach {
             Mock Test-PxProxyAvailable { $true }
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
         }
 
         It "Should target the px endpoint with no credentials or auth prompt when Local is chosen" {
@@ -175,7 +273,7 @@ Describe "Install-WslProxy" {
         BeforeEach {
             Mock Test-PxProxyAvailable { $true }
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = $null; IsDirect = $true } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = $null; IsDirect = $true } }
         }
 
         It "Should target the px endpoint when Local is chosen" {
@@ -203,7 +301,7 @@ Describe "Install-WslProxy" {
     Context "Auto — only the corporate proxy detected (px down)" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
         }
 
         It "Should confirm and apply the corporate proxy" {
@@ -228,7 +326,7 @@ Describe "Install-WslProxy" {
         BeforeEach {
             Mock Test-PxProxyAvailable { $true }
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ } }
-            Mock Get-ProxyFromPac { $null }
+            Mock Get-PacProxyInNewProcess { $null }
         }
 
         It "Should confirm and target the px endpoint with no credentials or auth prompt" {
@@ -254,7 +352,7 @@ Describe "Install-WslProxy" {
     Context "Auto — PAC resolves to DIRECT, px down (teardown)" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = $null; IsDirect = $true } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = $null; IsDirect = $true } }
         }
 
         It "Should confirm, tear down proxy config, and skip the auth prompt" {
@@ -280,7 +378,7 @@ Describe "Install-WslProxy" {
     Context "Auto — no PAC detected" {
         It "Should throw with a hint to re-run with Manual and not dispatch" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ } }
-            Mock Get-ProxyFromPac { $null }
+            Mock Get-PacProxyInNewProcess { $null }
 
             { Install-WslProxy -DistroName "Debian" -Confirm:$false } | Should -Throw "*No PAC*Re-run*"
             Should -Invoke Invoke-WslDistroScript -Times 0
@@ -290,7 +388,7 @@ Describe "Install-WslProxy" {
     Context "Mode prompt — Enter defaults to Auto" {
         It "Should present Auto/Manual/Remove via Get-UserChoice with Auto as the Enter default" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false
 
@@ -308,7 +406,7 @@ Describe "Install-WslProxy" {
         It "Should use manually entered proxy URL and not probe PAC or px" {
             Mock Get-UserChoice -ParameterFilter { $message -like "*Proxy setup*" } -MockWith { "Manual" }
             Mock Read-Host -ParameterFilter { $Prompt -like "*host:port*" } -MockWith { "myproxy.com:8080" }
-            Mock Get-ProxyFromPac { throw "PAC must not be probed on Manual path" }
+            Mock Get-PacProxyInNewProcess { throw "PAC must not be probed on Manual path" }
 
             $originalNoProxy = $env:NO_PROXY
             try {
@@ -321,7 +419,7 @@ Describe "Install-WslProxy" {
                     $Arguments -contains "--no-proxy=localhost,127.0.0.1"
                 }
                 # Neither PAC nor px detection runs on the Manual path
-                Should -Invoke Get-ProxyFromPac -Times 0
+                Should -Invoke Get-PacProxyInNewProcess -Times 0
                 Should -Invoke Test-PxProxyAvailable -Times 0
             }
             finally {
@@ -363,11 +461,11 @@ Describe "Install-WslProxy" {
 
         It "Should not run PAC or px detection" {
             Mock Get-UserChoice -ParameterFilter { $message -like "*Proxy setup*" } -MockWith { "Remove" }
-            Mock Get-ProxyFromPac { throw "PAC must not be probed on Remove path" }
+            Mock Get-PacProxyInNewProcess { throw "PAC must not be probed on Remove path" }
 
             Install-WslProxy -DistroName "Debian" -Confirm:$false
 
-            Should -Invoke Get-ProxyFromPac -Times 0
+            Should -Invoke Get-PacProxyInNewProcess -Times 0
             Should -Invoke Test-PxProxyAvailable -Times 0
         }
     }
@@ -375,7 +473,7 @@ Describe "Install-WslProxy" {
     Context "NO_PROXY environment variable" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
         }
 
         It "Should use existing NO_PROXY env var when set" {
@@ -421,7 +519,7 @@ Describe "Install-WslProxy" {
     Context "Credential masking in output" {
         It "Should mask credentials in proxy URL output" {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
             Mock Get-ProxyCredentialsFromUser { "user1:p%40ss@" }
             Mock Write-Information { }
 
@@ -436,7 +534,7 @@ Describe "Install-WslProxy" {
     Context "Prerequisite checks" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
         }
 
         It "Should throw when distribution does not exist" {
@@ -461,7 +559,7 @@ Describe "Install-WslProxy" {
     Context "SupportsShouldProcess" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
         }
 
         It "Should not execute script when -WhatIf is specified" {
@@ -480,7 +578,7 @@ Describe "Install-WslProxy" {
     Context "Exit code handling" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
         }
 
         It "Should return true on exit code 0 (success)" {
@@ -534,7 +632,7 @@ Describe "Install-WslProxy" {
     Context "Auth method selection" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy.corp.com:8080"; IsDirect = $false } }
         }
 
         It "Should always dispatch to setup-proxy.sh" {
@@ -669,7 +767,7 @@ Describe "Install-WslProxy" {
     Context "Script invocation" {
         BeforeEach {
             Mock Get-InternetSettingsFromRegistry { [PSCustomObject]@{ AutoConfigURL = "http://pac.corp.com/proxy.pac" } }
-            Mock Get-ProxyFromPac { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
+            Mock Get-PacProxyInNewProcess { @{ ProxyUrl = "http://proxy:8080"; IsDirect = $false } }
         }
 
         It "Should call script with setup-proxy.sh" {
