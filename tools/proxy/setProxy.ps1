@@ -316,6 +316,8 @@ function Resume-ProxyEnvVar {
     process's first system-proxy resolution; callers that resolve the system
     proxy earlier (e.g. Initialize-DefaultWebProxy) must suspend the vars around
     that earlier call themselves, because .NET caches the first result.
+    A caller that cannot control the earlier lookup runs this function in a new
+    process, as Get-PacProxyInNewProcess in lib/wsl/proxy.ps1 does.
 #>
 function Get-ProxyFromPac {
     [CmdletBinding()]

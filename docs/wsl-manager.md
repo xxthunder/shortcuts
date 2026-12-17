@@ -909,6 +909,7 @@ Configure corporate proxy settings with automatic detection. Auto-detects proxy 
 This command:
 - Prompts upfront for setup mode: `[A]uto` (PAC detection), `[M]anual` (enter host:port), or `[R]emove` (tear down); pressing Enter selects Auto
 - Auto mode reads `AutoConfigURL` from Windows Internet Settings and asks for confirmation before proceeding
+- The PAC lookup runs in a new PowerShell process, so a web request earlier in the session, such as the one of `setup-ca`, does not change its result
 - Auto → DIRECT collapses to Remove (no proxy needed on this network)
 - Auto mode also probes for a running local **px** proxy (see [px-proxy](runbooks/px-proxy.md)). When px is up, you choose between the px endpoint (`http://127.0.0.1:3128`, reachable from WSL via mirrored networking; px authenticates to the corporate proxy via SSPI on the Windows host, so no credentials are stored) and the PAC-detected corporate proxy
 - After a corporate proxy URL is resolved, prompts for auth method: `[A]nonymous` (no credentials) or `[B]asic` (username/password embedded in the URL, prefilled with your Windows username)
@@ -1031,7 +1032,7 @@ lib/wsl/
     └── sync-ssh-config.sh         # SSH config sync between Windows host and WSL
 ```
 
-Each module has a co-located `*.Tests.ps1` unit test (omitted above). Integration tests (`wsl.Integration.Tests.ps1`, `manager.Integration.Tests.ps1`, `manager.devstack.Integration.Tests.ps1`) live alongside the modules in `lib/wsl/`.
+Each module has a co-located `*.Tests.ps1` unit test (omitted above). Integration tests (`*.Integration.Tests.ps1`) live alongside the modules in `lib/wsl/`.
 
 ### Library Usage
 
