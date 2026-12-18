@@ -812,7 +812,7 @@ The role installs in a WSL distribution:
 - **zsh** with oh-my-zsh as the login shell
 - **Claude Code**, only with `-ClaudeCode`
 
-The role is pinned to the tag in `lib/wsl/ansible/requirements.yml` (`v1.9.0` at the time of writing). A new role release is a version bump there; the next run of the command takes it in.
+The role is pinned to the tag in `lib/wsl/ansible/requirements.yml` (`v1.9.1` at the time of writing). A new role release is a version bump there; the next run of the command takes it in.
 
 #### Distributions set up by the former commands
 
