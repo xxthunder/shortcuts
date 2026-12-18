@@ -53,11 +53,11 @@
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
-- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-066 — wsl-manager hands the Linux side of a distribution to Ansible](sc-066.md)
 - [SC-001 — Backlog refinement](sc-001.md)
 
 ### Done
+- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-102 — setup-proxy shows the PAC proxy after an earlier web request](sc-102.md)
 - [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
