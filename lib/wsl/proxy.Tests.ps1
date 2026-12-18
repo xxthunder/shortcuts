@@ -702,6 +702,83 @@ Describe "Install-WslProxy" {
             ([regex]::Matches($script, 'rm -f "\$PODMAN_PROXY_DROPIN"')).Count | Should -BeGreaterOrEqual 2
         }
 
+        It "setup-proxy.sh gives dockerd the proxy through a docker.service drop-in, as image pulls ignore ~/.docker/config.json (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $script | Should -Match 'DOCKERD_PROXY_DROPIN="/etc/systemd/system/docker\.service\.d/wsl-manager-proxy\.conf"'
+            $heredoc = [regex]::Match($script, '(?s)sudo tee "\$DOCKERD_PROXY_DROPIN" > /dev/null <<EOF\r?\n(.*?)\r?\nEOF').Groups[1].Value
+            $heredoc | Should -Match '\[Service\]'
+            $heredoc | Should -Match 'Environment="HTTP_PROXY=\$systemd_proxy_url" "HTTPS_PROXY=\$systemd_proxy_url" "NO_PROXY=\$NO_PROXY"'
+        }
+
+        It "setup-proxy.sh doubles the % of the proxy URL, as systemd reads % as a specifier (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $script | Should -Match 'systemd_proxy_url="\$\{PROXY_URL//%/%%\}"'
+        }
+
+        It "setup-proxy.sh creates the dockerd drop-in readable only by root before it writes the proxy URL, which can hold credentials (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $createdAt = $script.IndexOf('sudo install -D -m 600 /dev/null "$DOCKERD_PROXY_DROPIN"')
+            $writtenAt = $script.IndexOf('sudo tee "$DOCKERD_PROXY_DROPIN"')
+            $createdAt | Should -BeGreaterThan -1
+            $createdAt | Should -BeLessThan $writtenAt
+        }
+
+        It "setup-proxy.sh restarts a running dockerd after it changed the drop-in, in both modes (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $reload = [regex]::Match($script, '(?s)reload_dockerd\(\) \{\r?\n(.*?)\r?\n\}').Groups[1].Value
+            $reload | Should -Match 'sudo systemctl daemon-reload'
+            $reload | Should -Match 'systemctl is-active --quiet docker\.service'
+            $reload | Should -Match 'sudo systemctl restart docker\.service'
+            ([regex]::Matches($script, '(?m)^\s+reload_dockerd\s*$')).Count | Should -Be 2
+        }
+
+        It "setup-proxy.sh deletes the dockerd drop-in on --remove (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $remove = [regex]::Match($script, '(?s)remove_proxy_configs\(\) \{\r?\n(.*?)\r?\n\}').Groups[1].Value
+            $remove | Should -Match 'sudo rm -f "\$DOCKERD_PROXY_DROPIN"'
+        }
+
+        It "setup-proxy.sh fails verification when the dockerd drop-in lacks the proxy (SC-066e)" {
+            # Arrange
+            $scriptPath = Join-Path $PSScriptRoot "scripts\setup-proxy.sh"
+
+            # Act
+            $script = Get-Content $scriptPath -Raw
+
+            # Assert
+            $script | Should -Match 'if ! sudo grep -q "HTTPS_PROXY=" "\$DOCKERD_PROXY_DROPIN" 2>/dev/null; then'
+        }
+
         It "setup-proxy.sh writes the basic mode marker on success" {
             $script = Get-Content (Join-Path $PSScriptRoot "scripts\setup-proxy.sh") -Raw
             $script | Should -Match '/etc/wsl-manager'
