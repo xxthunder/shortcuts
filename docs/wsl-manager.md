@@ -917,7 +917,11 @@ This command:
 - Points tools that ship their own CA bundle (uv, pip/requests, Go) at the system trust store via `SSL_CERT_FILE`, `REQUESTS_CA_BUNDLE`, and `PIP_CERT` so corporate TLS inspection works
 - Points Node at the original CAs via `NODE_EXTRA_CA_CERTS`: `/usr/local/share/wsl-manager/ca-originals.crt` when that file is readable at login, else the system bundle. The test runs at every login, so `setup-ca` and `setup-proxy` can run in either order (see [Node and Claude Code get the originals](#node-and-claude-code-get-the-originals))
 - Configures `/etc/apt/apt.conf.d/99proxy` for APT package manager
-- Configures `~/.docker/config.json` proxy settings
+- Configures `~/.docker/config.json` proxy settings; they give containers the proxy
+- Writes `/etc/systemd/system/docker.service.d/wsl-manager-proxy.conf`, so `dockerd` pulls images through the proxy
+  - `dockerd` reads neither the shell variables nor `~/.docker/config.json`
+  - Only root can read the file, as the proxy URL can hold credentials
+  - A running `dockerd` is restarted; a `dockerd` installed later reads the file when it starts, so `setup-proxy` and `setup-dev-stack` can run in either order
 - Configures `~/.config/containers/containers.conf` for Podman
 - When the proxy is on loopback (px), writes `~/.config/containers/containers.conf.d/wsl-manager-proxy.conf`
   - A container's loopback is its own, so the file makes pasta forward the container's `127.0.0.1:<port>` to the distribution's loopback
