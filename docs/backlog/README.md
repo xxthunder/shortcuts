@@ -33,7 +33,6 @@
 - [SC-073i — Installer and update requirements](sc-073i.md)
 - [SC-073f — C4 elements as needs](sc-073f.md)
 - [SC-071 — Try Wox as a Keypirinha successor](sc-071.md)
-- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-066b — wsl-manager turns automount and interop off for a distribution](sc-066b.md)
 - [SC-065 — Devcontainer for development and tests on Linux](sc-065.md)
 - [SC-061 — setup-proxy must not overwrite or delete apt, Docker and Podman files it does not own](sc-061.md)
@@ -54,6 +53,7 @@
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
+- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-066 — wsl-manager hands the Linux side of a distribution to Ansible](sc-066.md)
 - [SC-001 — Backlog refinement](sc-001.md)
 
