@@ -33,6 +33,7 @@
 - [SC-073i — Installer and update requirements](sc-073i.md)
 - [SC-073f — C4 elements as needs](sc-073f.md)
 - [SC-071 — Try Wox as a Keypirinha successor](sc-071.md)
+- [SC-066f — Pin the dev-stack role to v1.10.0, which installs Node.js](sc-066f.md)
 - [SC-066b — wsl-manager turns automount and interop off for a distribution](sc-066b.md)
 - [SC-065 — Devcontainer for development and tests on Linux](sc-065.md)
 - [SC-061 — setup-proxy must not overwrite or delete apt, Docker and Podman files it does not own](sc-061.md)
@@ -57,7 +58,6 @@
 - [SC-001 — Backlog refinement](sc-001.md)
 
 ### Done
-- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-102 — setup-proxy shows the PAC proxy after an earlier web request](sc-102.md)
 - [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
@@ -84,6 +84,7 @@
 - [SC-069 — Remove Flow Launcher](sc-069.md)
 - [SC-068 — Distribution table: tell the WSL architecture from the WSL version](sc-068.md)
 - [SC-067 — px starts at logon](sc-067.md)
+- [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-066d — Pin the dev-stack role to v1.9.0, which installs wget for VS Code Remote-SSH](sc-066d.md)
 - [SC-066c — setup-dev-stack takes a file of extra role variables](sc-066c.md)
 - [SC-066a — wsl-manager applies the dev-stack role to a distribution](sc-066a.md)
