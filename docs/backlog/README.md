@@ -53,7 +53,6 @@
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
-- [SC-066f — Pin the dev-stack role to v1.10.0, which installs Node.js and Bubblewrap](sc-066f.md)
 - [SC-066 — wsl-manager hands the Linux side of a distribution to Ansible](sc-066.md)
 - [SC-001 — Backlog refinement](sc-001.md)
 
@@ -84,6 +83,7 @@
 - [SC-069 — Remove Flow Launcher](sc-069.md)
 - [SC-068 — Distribution table: tell the WSL architecture from the WSL version](sc-068.md)
 - [SC-067 — px starts at logon](sc-067.md)
+- [SC-066f — Pin the dev-stack role to v1.10.0, which installs Node.js and Bubblewrap](sc-066f.md)
 - [SC-066e — Pin the dev-stack role to v1.9.1, which installs Docker on a fresh distribution](sc-066e.md)
 - [SC-066d — Pin the dev-stack role to v1.9.0, which installs wget for VS Code Remote-SSH](sc-066d.md)
 - [SC-066c — setup-dev-stack takes a file of extra role variables](sc-066c.md)
