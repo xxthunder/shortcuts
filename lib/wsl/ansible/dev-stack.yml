@@ -20,6 +20,8 @@
     dev_stack_install_devpod: true
     dev_stack_install_uv: true
     dev_stack_install_gh: true
+    dev_stack_install_nodejs: true
+    dev_stack_install_bubblewrap: true
     dev_stack_install_zsh: true
     dev_stack_ssh_agent: false
     dev_stack_disable_password_auth: false

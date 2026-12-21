@@ -34,8 +34,8 @@ Describe "requirements.yml" {
         $script:Req | Should -Match '(?m)^\s*(-\s+)?scm:\s*["'']?git["'']?\s*$'
     }
 
-    It "Should pin version v1.9.1" {
-        $script:Req | Should -Match '(?m)^\s*(-\s+)?version:\s*["'']?v1\.9\.1["'']?\s*$'
+    It "Should pin version v1.10.0" {
+        $script:Req | Should -Match '(?m)^\s*(-\s+)?version:\s*["'']?v1\.10\.0["'']?\s*$'
     }
 
     It "Should name the role dev_stack" {
@@ -82,6 +82,8 @@ Describe "dev-stack.yml" {
         @{ Name = 'dev_stack_install_uv' }
         @{ Name = 'dev_stack_install_gh' }
         @{ Name = 'dev_stack_install_zsh' }
+        @{ Name = 'dev_stack_install_nodejs' }
+        @{ Name = 'dev_stack_install_bubblewrap' }
     ) {
         $script:Play | Should -Match ('(?m)^\s*' + $Name + ':\s*["'']?(true|yes)["'']?\s*$')
     }
