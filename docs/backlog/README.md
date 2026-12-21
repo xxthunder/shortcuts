@@ -53,7 +53,7 @@
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
 - [SC-073 — Traceability with sphinx-needs, ubCode and codelinks: px-proxy first](sc-073.md)
-- [SC-066f — Pin the dev-stack role to v1.10.0, which installs Node.js](sc-066f.md)
+- [SC-066f — Pin the dev-stack role to v1.10.0, which installs Node.js and Bubblewrap](sc-066f.md)
 - [SC-066 — wsl-manager hands the Linux side of a distribution to Ansible](sc-066.md)
 - [SC-001 — Backlog refinement](sc-001.md)
 
