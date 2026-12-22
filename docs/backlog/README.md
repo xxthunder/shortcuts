@@ -10,6 +10,7 @@
 ## Table of Contents
 
 ### Open
+- [SC-103 — AGENTS.md loads only what every session needs](sc-103.md)
 - [SC-101 — testrunner.ps1 exits 1 on a failure when started with pwsh -File](sc-101.md)
 - [SC-100 — keypirinha-free tests pass when the runner starts from a UNC path](sc-100.md)
 - [SC-096 — CI runner freezes during the WSL integration tests](sc-096.md)

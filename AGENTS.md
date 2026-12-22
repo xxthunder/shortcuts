@@ -233,6 +233,8 @@ pwsh -File ".\test\bin\testrunner.ps1" -Coverage
 powershell -File ".\bin\install.ps1"
 ```
 
+**On a Linux host without `pwsh`**, run lint and the unit tests in a container; a missing `pwsh` is no reason to leave them to CI. [SC-065](docs/backlog/sc-065.md) has the Dockerfile and the `docker run` command. Some tests need Windows and fail there on every branch, so run `develop` the same way: a failure counts when it is new on your branch.
+
 **Test types:**
 
 - `*.Tests.ps1` - Unit tests (mocked dependencies)
