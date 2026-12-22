@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document provides technical guidelines for AI agents working on the Shortcuts project. For user-facing documentation, see @docs/index.md.
+This document provides technical guidelines for AI agents working on the Shortcuts project. For user-facing documentation, see [docs/index.md](docs/index.md).
 
 ## Project Architecture
 
@@ -410,6 +410,8 @@ The CI workflow no longer uses a matrix (only one shell: `pwsh`). Steps use `she
 
 #### When to Use EnterPlanMode (MANDATORY)
 
+**An item in the closed loop is planned by the loop**; the rules here are for work outside it.
+
 **ALWAYS use EnterPlanMode before implementation when:**
 
 1. **User says "review" or "plan"** - They explicitly want exploration, not implementation
@@ -473,7 +475,7 @@ Provide specific feedback with `file:line` references.
 
 ### Shared Skills Plugin
 
-This project uses the [xxthunder/xxthunder-agentic-skills](https://github.com/xxthunder/xxthunder-agentic-skills) plugin for shared skills (refinement, commit-helper, tdd-workflow, retrospective). The plugin is loaded automatically:
+This project uses the [xxthunder/xxthunder-agentic-skills](https://github.com/xxthunder/xxthunder-agentic-skills) plugin for shared skills; its README lists them. The plugin is loaded automatically:
 
 - **Locally**: installed to `~/.claude/plugins/` via `claude plugins add`
 - **GitHub Actions**: configured via the `plugins` input in `.github/workflows/claude.yml`
