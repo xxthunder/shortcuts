@@ -49,7 +49,6 @@
 - [SC-020 — Import and export WSL distributions to/from files](sc-020.md)
 
 ### In Progress
-- [SC-103 — AGENTS.md loads only what every session needs](sc-103.md)
 - [SC-083 — Format and lint each PowerShell file as soon as Claude changes it](sc-083.md)
 - [SC-073j — WSL Manager requirements](sc-073j.md)
 - [SC-073e — codelinks markers in the px-proxy code and tests](sc-073e.md)
@@ -58,6 +57,7 @@
 - [SC-001 — Backlog refinement](sc-001.md)
 
 ### Done
+- [SC-103 — AGENTS.md loads only what every session needs](sc-103.md)
 - [SC-102 — setup-proxy shows the PAC proxy after an earlier web request](sc-102.md)
 - [SC-099 — wsl-manager reclaims the disk space a distribution has freed](sc-099.md)
 - [SC-098 — Reusable UAT scripts for starting a script from Command Palette](sc-098.md)
