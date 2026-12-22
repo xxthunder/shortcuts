@@ -934,6 +934,26 @@ This command:
 - Remove mode deletes all managed proxy configurations and the mode marker
 - Is idempotent - safe to run multiple times (overwrites configuration)
 
+#### Sandcastle under Bubblewrap
+
+Sandcastle's `bwrap()` sandbox passes on only the variables it is told to. The agent in it does not see the exports of `setup-proxy`, so its connections time out on a network that needs the proxy. Name the variables without a value in `.sandcastle/.env` of the project; Sandcastle then takes each value from the shell that starts it:
+
+```bash
+HTTP_PROXY=
+HTTPS_PROXY=
+NO_PROXY=
+http_proxy=
+https_proxy=
+no_proxy=
+NODE_EXTRA_CA_CERTS=
+SSL_CERT_FILE=
+SSL_CERT_DIR=
+REQUESTS_CA_BUNDLE=
+PIP_CERT=
+```
+
+With the auth method Basic, the proxy URL holds your username and password, so the agent can read them. With px it holds no credentials.
+
 ### Update WSL
 
 Update WSL itself to the latest release. This is not **Update distribution**, which updates the packages inside a distribution.
